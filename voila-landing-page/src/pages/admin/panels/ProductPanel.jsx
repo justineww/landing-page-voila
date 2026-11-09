@@ -25,9 +25,32 @@ const ProductPanel = ({ category }) => {
   const [loading, setLoading] = useState(false);
 
   const subCategoryOptions = {
-    Indoor: ["Bar Chair", "Dining Table"],
-    Outdoor: ["Outdoor Chair", "Outdoor Sofa"],
-    Craft: ["Craft Table", "Craft Cabinet"],
+    Indoor: [
+      "Bar Chair",
+      "Bar Table",
+      "Bathub",
+      "Bed",
+      "Bedside",
+      "Cabinet",
+      "Chair",
+      "Dining Table",
+      "Coffee Table",
+      "Console",
+      "Dining Chair",
+      "Dining Table",
+      "Sofa 1 Seater",
+      "Stool",
+    ],
+    Outdoor: [
+      "Chair",
+      "Dining Table",
+      "Daybed",
+      "Lounger",
+      "Sofa 1 Seater",
+      "Sofa Set",
+      "Umbrella",
+    ],
+    Craft: ["Craft Table", "Craft Cabinet", "Stand"],
   };
 
   const fetchProducts = async () => {

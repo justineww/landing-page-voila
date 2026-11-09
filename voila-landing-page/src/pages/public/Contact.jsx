@@ -575,19 +575,19 @@ export default function Contact() {
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
               >
-                <path
+                {/* <path
                   d="M18 4C18 4 6 10 6 22C6 28.627 11.373 34 18 34C24.627 34 30 28.627 30 22C30 10 18 4 18 4Z"
                   fill="#EDE8E2"
                   opacity="0.85"
                 />
-                <path
-                  d="M18 4V34"
+                <path */}
+                {/* d="M18 4V34"
                   stroke="#C4B8AA"
                   strokeWidth="1"
-                  opacity="0.6"
-                />
+                  opacity="0.6" */}
+                {/* /> */}
               </svg>
-              <p className="brand-name">Voila Outdoor</p>
+              {/* <p className="brand-name">Voila Outdoor</p> */}
             </div>
 
             <div className="left-headline">
