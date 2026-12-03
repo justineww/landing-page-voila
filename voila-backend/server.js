@@ -8,24 +8,53 @@ const path = require("path");
 const app = express();
 
 // ─── MIDDLEWARE ───────────────────────────────────────────────────────────────
-app.use(
-  cors({
-    origin: process.env.FRONTEND_URL || "*",
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-    credentials: true,
-  }),
-);
+
+// Daftar alamat frontend yang diizinkan mengakses backend.
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+  "https://voilalivingindonesia.com",
+  "https://www.voilalivingindonesia.com",
+
+  // URL tambahan dapat dimasukkan melalui FRONTEND_URL
+  // Pisahkan dengan koma jika terdapat beberapa URL.
+  ...(process.env.FRONTEND_URL || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+];
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Mengizinkan request tanpa Origin seperti health check.
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error(`Origin ${origin} tidak diizinkan oleh CORS`));
+  },
+
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+
+  allowedHeaders: ["Content-Type", "Authorization"],
+
+  credentials: true,
+};
+
+app.use(cors(corsOptions));
+
 app.use(bodyParser.json());
+
 app.use("/uploads", express.static(path.join(__dirname, "public/uploads")));
 
 // ─── KONEKSI DATABASE ─────────────────────────────────────────────────────────
+
 const db = mysql.createConnection({
-  host: process.env.MYSQLHOST,
-  port: process.env.MYSQLPORT,
-  user: process.env.MYSQLUSER,
-  password: process.env.MYSQLPASSWORD,
-  database: process.env.MYSQLDATABASE,
+  host: "localhost", // process.env.MYSQLHOST
+  port: 3306, // process.env.MYSQLPORT
+  user: "root", // process.env.MYSQLUSER
+  password: "", // process.env.MYSQLPASSWORD
+  database: "voila_db", // process.env.MYSQLDATABASE
 });
 
 db.connect((err) => {
@@ -37,14 +66,17 @@ db.connect((err) => {
 });
 
 // ─── KONFIGURASI MULTER ───────────────────────────────────────────────────────
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, "public/uploads");
   },
+
   filename: (req, file, cb) => {
     cb(null, Date.now() + "-" + file.originalname);
   },
 });
+
 const upload = multer({ storage: storage });
 
 // ==========================================
@@ -53,17 +85,24 @@ const upload = multer({ storage: storage });
 
 app.post("/api/login", (req, res) => {
   const { username, password } = req.body;
+
   const sql = "SELECT * FROM user WHERE username = ? AND password = ?";
 
   db.query(sql, [username, password], (err, results) => {
-    if (err) return res.status(500).json({ error: "Terjadi kesalahan server" });
+    if (err) {
+      return res.status(500).json({ error: "Terjadi kesalahan server" });
+    }
 
     if (results.length > 0) {
-      res.json({ success: true, message: "Login Berhasil!" });
+      res.json({
+        success: true,
+        message: "Login Berhasil!",
+      });
     } else {
-      res
-        .status(401)
-        .json({ success: false, message: "Username atau Password salah!" });
+      res.status(401).json({
+        success: false,
+        message: "Username atau Password salah!",
+      });
     }
   });
 });
@@ -78,26 +117,37 @@ app.get("/api/products", (req, res) => {
   db.query(sql, (err, results) => {
     if (err) {
       console.error("Error ambil data:", err);
-      return res
-        .status(500)
-        .json({ success: false, message: "Gagal mengambil data" });
+
+      return res.status(500).json({
+        success: false,
+        message: "Gagal mengambil data",
+      });
     }
-    res.json({ success: true, data: results });
+
+    res.json({
+      success: true,
+      data: results,
+    });
   });
 });
 
 app.post("/api/products", upload.single("image"), (req, res) => {
   if (!req.file) {
-    return res
-      .status(400)
-      .json({ success: false, message: "Gambar harus diupload!" });
+    return res.status(400).json({
+      success: false,
+      message: "Gambar harus diupload!",
+    });
   }
 
   const { product_code, title, category, sub_category, description } = req.body;
+
   const image_url = req.file.filename;
 
-  const sql = `INSERT INTO products (product_code, title, category, sub_category, image_url, description) 
-               VALUES (?, ?, ?, ?, ?, ?)`;
+  const sql = `
+    INSERT INTO products
+    (product_code, title, category, sub_category, image_url, description)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `;
 
   db.query(
     sql,
@@ -105,16 +155,20 @@ app.post("/api/products", upload.single("image"), (req, res) => {
     (err, result) => {
       if (err) {
         console.error("Error SQL:", err);
+
         if (err.code === "ER_DUP_ENTRY") {
-          return res
-            .status(400)
-            .json({ success: false, message: "Kode Barang sudah dipakai!" });
+          return res.status(400).json({
+            success: false,
+            message: "Kode Barang sudah dipakai!",
+          });
         }
+
         return res.status(500).json({
           success: false,
           message: "Gagal menyimpan data ke database.",
         });
       }
+
       res.json({
         success: true,
         message: "Produk berhasil ditambahkan ke Gallery!",
@@ -125,12 +179,20 @@ app.post("/api/products", upload.single("image"), (req, res) => {
 
 app.put("/api/products/:id", upload.single("image"), (req, res) => {
   const { id } = req.params;
+
   const { product_code, title, category, sub_category, description } = req.body;
 
-  let sql, params;
+  let sql;
+  let params;
 
   if (req.file) {
-    sql = `UPDATE products SET product_code=?, title=?, category=?, sub_category=?, description=?, image_url=? WHERE id=?`;
+    sql = `
+      UPDATE products
+      SET product_code=?, title=?, category=?, sub_category=?,
+      description=?, image_url=?
+      WHERE id=?
+    `;
+
     params = [
       product_code,
       title,
@@ -141,43 +203,66 @@ app.put("/api/products/:id", upload.single("image"), (req, res) => {
       id,
     ];
   } else {
-    sql = `UPDATE products SET product_code=?, title=?, category=?, sub_category=?, description=? WHERE id=?`;
+    sql = `
+      UPDATE products
+      SET product_code=?, title=?, category=?, sub_category=?,
+      description=?
+      WHERE id=?
+    `;
+
     params = [product_code, title, category, sub_category, description, id];
   }
 
   db.query(sql, params, (err, result) => {
     if (err) {
       console.error("Error edit produk:", err);
+
       if (err.code === "ER_DUP_ENTRY") {
-        return res
-          .status(400)
-          .json({ success: false, message: "Kode Barang sudah dipakai!" });
+        return res.status(400).json({
+          success: false,
+          message: "Kode Barang sudah dipakai!",
+        });
       }
-      return res
-        .status(500)
-        .json({ success: false, message: "Gagal mengupdate produk" });
+
+      return res.status(500).json({
+        success: false,
+        message: "Gagal mengupdate produk",
+      });
     }
-    res.json({ success: true, message: "Produk berhasil diperbarui!" });
+
+    res.json({
+      success: true,
+      message: "Produk berhasil diperbarui!",
+    });
   });
 });
 
 app.delete("/api/products/:id", (req, res) => {
   const { id } = req.params;
+
   const sql = "DELETE FROM products WHERE id = ?";
 
   db.query(sql, [id], (err, result) => {
     if (err) {
       console.error("Error hapus produk:", err);
-      return res
-        .status(500)
-        .json({ success: false, message: "Gagal menghapus produk" });
+
+      return res.status(500).json({
+        success: false,
+        message: "Gagal menghapus produk",
+      });
     }
+
     if (result.affectedRows === 0) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Produk tidak ditemukan" });
+      return res.status(404).json({
+        success: false,
+        message: "Produk tidak ditemukan",
+      });
     }
-    res.json({ success: true, message: "Produk berhasil dihapus!" });
+
+    res.json({
+      success: true,
+      message: "Produk berhasil dihapus!",
+    });
   });
 });
 
@@ -191,11 +276,17 @@ app.get("/api/home-contents", (req, res) => {
   db.query(sql, (err, results) => {
     if (err) {
       console.error("Error ambil data home:", err);
-      return res
-        .status(500)
-        .json({ success: false, message: "Gagal mengambil data" });
+
+      return res.status(500).json({
+        success: false,
+        message: "Gagal mengambil data",
+      });
     }
-    res.json({ success: true, data: results });
+
+    res.json({
+      success: true,
+      data: results,
+    });
   });
 });
 
@@ -203,9 +294,10 @@ app.post("/api/home-contents/update", upload.single("image"), (req, res) => {
   const { content_type, text_value } = req.body;
 
   if (!content_type) {
-    return res
-      .status(400)
-      .json({ success: false, message: "content_type wajib diisi!" });
+    return res.status(400).json({
+      success: false,
+      message: "content_type wajib diisi!",
+    });
   }
 
   let sql = "";
@@ -213,24 +305,33 @@ app.post("/api/home-contents/update", upload.single("image"), (req, res) => {
 
   if (req.file) {
     sql = "UPDATE home_contents SET image_url = ? WHERE content_type = ?";
+
     queryParams = [req.file.filename, content_type];
   } else if (text_value !== undefined) {
     sql = "UPDATE home_contents SET text_value = ? WHERE content_type = ?";
+
     queryParams = [text_value, content_type];
   } else {
-    return res
-      .status(400)
-      .json({ success: false, message: "Tidak ada data yang diupdate" });
+    return res.status(400).json({
+      success: false,
+      message: "Tidak ada data yang diupdate",
+    });
   }
 
   db.query(sql, queryParams, (err, result) => {
     if (err) {
       console.error("Error update data home:", err);
-      return res
-        .status(500)
-        .json({ success: false, message: "Gagal mengupdate data" });
+
+      return res.status(500).json({
+        success: false,
+        message: "Gagal mengupdate data",
+      });
     }
-    res.json({ success: true, message: `Berhasil mengupdate ${content_type}` });
+
+    res.json({
+      success: true,
+      message: `Berhasil mengupdate ${content_type}`,
+    });
   });
 });
 
@@ -243,11 +344,17 @@ app.get("/api/home-sliders", (req, res) => {
     "SELECT * FROM home_sliders ORDER BY sort_order ASC, created_at DESC";
 
   db.query(sql, (err, results) => {
-    if (err)
-      return res
-        .status(500)
-        .json({ success: false, message: "Gagal mengambil slider" });
-    res.json({ success: true, data: results });
+    if (err) {
+      return res.status(500).json({
+        success: false,
+        message: "Gagal mengambil slider",
+      });
+    }
+
+    res.json({
+      success: true,
+      data: results,
+    });
   });
 });
 
@@ -255,25 +362,34 @@ app.post("/api/home-sliders", upload.array("images", 10), (req, res) => {
   const { slider_type } = req.body;
   const files = req.files;
 
-  if (!slider_type)
-    return res
-      .status(400)
-      .json({ success: false, message: "slider_type wajib diisi!" });
-  if (!files || files.length === 0)
-    return res
-      .status(400)
-      .json({ success: false, message: "Tidak ada gambar yang diupload" });
+  if (!slider_type) {
+    return res.status(400).json({
+      success: false,
+      message: "slider_type wajib diisi!",
+    });
+  }
+
+  if (!files || files.length === 0) {
+    return res.status(400).json({
+      success: false,
+      message: "Tidak ada gambar yang diupload",
+    });
+  }
 
   const values = files.map((file) => [slider_type, file.filename]);
+
   const sql = "INSERT INTO home_sliders (slider_type, image_url) VALUES ?";
 
   db.query(sql, [values], (err, result) => {
     if (err) {
       console.error("Error upload slider:", err);
-      return res
-        .status(500)
-        .json({ success: false, message: "Gagal menyimpan ke database" });
+
+      return res.status(500).json({
+        success: false,
+        message: "Gagal menyimpan ke database",
+      });
     }
+
     res.json({
       success: true,
       message: `Berhasil mengupload ${files.length} gambar ke ${slider_type}`,
@@ -285,9 +401,10 @@ app.put("/api/home-sliders/reorder", async (req, res) => {
   const { reorderedItems } = req.body;
 
   if (!reorderedItems || !Array.isArray(reorderedItems)) {
-    return res
-      .status(400)
-      .json({ success: false, message: "Data tidak valid" });
+    return res.status(400).json({
+      success: false,
+      message: "Data tidak valid",
+    });
   }
 
   try {
@@ -305,25 +422,38 @@ app.put("/api/home-sliders/reorder", async (req, res) => {
     });
 
     await Promise.all(updatePromises);
-    res.json({ success: true, message: "Urutan berhasil diperbarui" });
+
+    res.json({
+      success: true,
+      message: "Urutan berhasil diperbarui",
+    });
   } catch (error) {
     console.error("Gagal update urutan:", error);
-    res
-      .status(500)
-      .json({ success: false, message: "Gagal update urutan ke database" });
+
+    res.status(500).json({
+      success: false,
+      message: "Gagal update urutan ke database",
+    });
   }
 });
 
 app.delete("/api/home-sliders/:id", (req, res) => {
   const { id } = req.params;
+
   const sql = "DELETE FROM home_sliders WHERE id = ?";
 
   db.query(sql, [id], (err, result) => {
-    if (err)
-      return res
-        .status(500)
-        .json({ success: false, message: "Gagal menghapus gambar" });
-    res.json({ success: true, message: "Gambar berhasil dihapus" });
+    if (err) {
+      return res.status(500).json({
+        success: false,
+        message: "Gagal menghapus gambar",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Gambar berhasil dihapus",
+    });
   });
 });
 
@@ -333,37 +463,64 @@ app.delete("/api/home-sliders/:id", (req, res) => {
 
 app.get("/api/projects", (req, res) => {
   db.query("SELECT * FROM projects ORDER BY id DESC", (err, results) => {
-    if (err)
-      return res.status(500).json({ success: false, error: err.message });
-    res.json({ success: true, data: results });
+    if (err) {
+      return res.status(500).json({
+        success: false,
+        error: err.message,
+      });
+    }
+
+    res.json({
+      success: true,
+      data: results,
+    });
   });
 });
 
 app.post("/api/projects", upload.single("image"), (req, res) => {
   const { title, description } = req.body;
+
   const imageUrl = req.file ? req.file.filename : null;
 
-  if (!imageUrl)
-    return res
-      .status(400)
-      .json({ success: false, message: "Gambar wajib diisi!" });
+  if (!imageUrl) {
+    return res.status(400).json({
+      success: false,
+      message: "Gambar wajib diisi!",
+    });
+  }
 
   db.query(
     "INSERT INTO projects (image_url, title, description) VALUES (?, ?, ?)",
     [imageUrl, title, description],
     (err) => {
-      if (err)
-        return res.status(500).json({ success: false, error: err.message });
-      res.json({ success: true, message: "Project berhasil ditambahkan!" });
+      if (err) {
+        return res.status(500).json({
+          success: false,
+          error: err.message,
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Project berhasil ditambahkan!",
+      });
     },
   );
 });
 
 app.delete("/api/projects/:id", (req, res) => {
   db.query("DELETE FROM projects WHERE id = ?", [req.params.id], (err) => {
-    if (err)
-      return res.status(500).json({ success: false, error: err.message });
-    res.json({ success: true, message: "Project berhasil dihapus!" });
+    if (err) {
+      return res.status(500).json({
+        success: false,
+        error: err.message,
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Project berhasil dihapus!",
+    });
   });
 });
 
@@ -375,28 +532,38 @@ app.post("/api/catalog-requests", (req, res) => {
   const { name, email, message } = req.body;
 
   if (!name || !email || !message) {
-    return res
-      .status(400)
-      .json({ success: false, message: "Nama, email, dan pesan wajib diisi!" });
+    return res.status(400).json({
+      success: false,
+      message: "Nama, email, dan pesan wajib diisi!",
+    });
   }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   if (!emailRegex.test(email)) {
-    return res
-      .status(400)
-      .json({ success: false, message: "Format email tidak valid!" });
+    return res.status(400).json({
+      success: false,
+      message: "Format email tidak valid!",
+    });
   }
 
-  const sql = `INSERT INTO catalog_requests (name, email, message) VALUES (?, ?, ?)`;
+  const sql = `
+    INSERT INTO catalog_requests (name, email, message)
+    VALUES (?, ?, ?)
+  `;
 
   db.query(sql, [name.trim(), email.trim(), message.trim()], (err, result) => {
     if (err) {
       console.error("Error simpan catalog request:", err);
-      return res
-        .status(500)
-        .json({ success: false, message: "Gagal menyimpan data ke database." });
+
+      return res.status(500).json({
+        success: false,
+        message: "Gagal menyimpan data ke database.",
+      });
     }
+
     console.log(`📩 Catalog request baru dari: ${email}`);
+
     res.json({
       success: true,
       message: "Data berhasil disimpan! Katalog siap diunduh.",
@@ -411,36 +578,53 @@ app.get("/api/catalog-requests", (req, res) => {
   db.query(sql, (err, results) => {
     if (err) {
       console.error("Error ambil catalog requests:", err);
-      return res
-        .status(500)
-        .json({ success: false, message: "Gagal mengambil data" });
+
+      return res.status(500).json({
+        success: false,
+        message: "Gagal mengambil data",
+      });
     }
-    res.json({ success: true, data: results });
+
+    res.json({
+      success: true,
+      data: results,
+    });
   });
 });
 
 app.delete("/api/catalog-requests/:id", (req, res) => {
   const { id } = req.params;
+
   const sql = "DELETE FROM catalog_requests WHERE id = ?";
 
   db.query(sql, [id], (err, result) => {
     if (err) {
       console.error("Error hapus catalog request:", err);
-      return res
-        .status(500)
-        .json({ success: false, message: "Gagal menghapus data" });
+
+      return res.status(500).json({
+        success: false,
+        message: "Gagal menghapus data",
+      });
     }
+
     if (result.affectedRows === 0) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Data tidak ditemukan" });
+      return res.status(404).json({
+        success: false,
+        message: "Data tidak ditemukan",
+      });
     }
-    res.json({ success: true, message: "Data berhasil dihapus!" });
+
+    res.json({
+      success: true,
+      message: "Data berhasil dihapus!",
+    });
   });
 });
 
-// ─── JALANKAN SERVER ──────────────────────────────────────────────────────────----
+// ─── JALANKAN SERVER ──────────────────────────────────────────────────────────
+
 const PORT = process.env.PORT || 8080;
+
 app.listen(PORT, () => {
   console.log(`🚀 Server Backend berjalan di port ${PORT}`);
 });
