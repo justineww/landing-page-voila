@@ -4,8 +4,15 @@ const cors = require("cors");
 const bodyParser = require("body-parser");
 const multer = require("multer");
 const path = require("path");
+const fs = require("fs");
 
 const app = express();
+
+// ─── FOLDER UPLOAD ────────────────────────────────────────────────────────────
+
+// Git tidak menyimpan folder kosong, jadi pastikan folder upload selalu ada.
+const uploadDir = path.join(__dirname, "public/uploads");
+fs.mkdirSync(uploadDir, { recursive: true });
 
 // ─── MIDDLEWARE ───────────────────────────────────────────────────────────────
 
@@ -45,23 +52,30 @@ app.use(cors(corsOptions));
 
 app.use(bodyParser.json());
 
-app.use("/uploads", express.static(path.join(__dirname, "public/uploads")));
+app.use("/uploads", express.static(uploadDir));
 
 // ─── KONEKSI DATABASE ─────────────────────────────────────────────────────────
 
-const db = mysql.createConnection({
-  host: "localhost", // process.env.MYSQLHOST
-  port: 3306, // process.env.MYSQLPORT
-  user: "root", // process.env.MYSQLUSER
-  password: "", // process.env.MYSQLPASSWORD
-  database: "voila_db", // process.env.MYSQLDATABASE
+// Memakai pool agar koneksi otomatis tersambung ulang jika terputus.
+// Nilai default di bawah hanya untuk development lokal (XAMPP).
+// Di Hostinger, isi lewat Environment Variables.
+const db = mysql.createPool({
+  host: process.env.DB_HOST || "localhost",
+  port: Number(process.env.DB_PORT) || 3306,
+  user: process.env.DB_USER || "root",
+  password: process.env.DB_PASSWORD || "",
+  database: process.env.DB_NAME || "voila_db",
+  waitForConnections: true,
+  connectionLimit: 5,
+  enableKeepAlive: true,
 });
 
-db.connect((err) => {
+db.getConnection((err, connection) => {
   if (err) {
     console.error("❌ Gagal menyambung ke database:", err);
   } else {
     console.log("✅ Mantap! Berhasil menyambung ke database!");
+    connection.release();
   }
 });
 
@@ -69,7 +83,7 @@ db.connect((err) => {
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, "public/uploads");
+    cb(null, uploadDir);
   },
 
   filename: (req, file, cb) => {
@@ -78,6 +92,17 @@ const storage = multer.diskStorage({
 });
 
 const upload = multer({ storage: storage });
+
+// ==========================================
+// HEALTH CHECK
+// ==========================================
+
+app.get("/", (req, res) => {
+  res.json({
+    success: true,
+    message: "Voila backend berjalan",
+  });
+});
 
 // ==========================================
 // API LOGIN
