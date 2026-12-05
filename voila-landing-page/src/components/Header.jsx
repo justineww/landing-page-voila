@@ -2,7 +2,23 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import VoilaHorizontal from "../storage/LogoVoilaHorizontal.png";
 
-const ACCENT = "#C9B99A"; // warna beige khas, dipakai hanya sebagai aksen garis
+/* ─────────────────────────────────────────────────────────────
+   WARNA — ubah di sini kalau ingin menyesuaikan
+   Glass putih TRANSPARAN: gambar di belakang header tetap terlihat
+   (kabur), dengan teks coklat tua yang sangat gelap agar kontras.
+───────────────────────────────────────────────────────────── */
+// Naikkan /45 (misal /60) jika teks kurang jelas di atas gambar gelap.
+// Turunkan (misal /30) jika ingin lebih bening.
+const GLASS_STYLE =
+  "bg-gradient-to-b from-white/60 to-white/35 " +
+  "backdrop-blur-xl backdrop-saturate-150 " +
+  "border-b border-white/60 " +
+  "shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_8px_32px_-12px_rgba(60,40,25,0.28)]";
+
+const GLASS_TEXT = "text-[#2B1D14]"; // coklat tua (menu aktif & hamburger)
+const GLASS_TEXT_MUTED = "text-[#2B1D14]/75 hover:text-[#2B1D14]";
+const ACCENT_GLASS = "#8B5E3C"; // garis menu aktif di atas glass
+const ACCENT = "#C9B99A"; // garis menu aktif di atas header putih solid
 
 const navItems = [
   { label: "Home", to: "/" },
@@ -49,7 +65,7 @@ const Header = () => {
     return () => mq.removeEventListener("change", handleChange);
   }, []);
 
-  // Halaman yang selalu memakai header solid
+  // Halaman yang selalu memakai header solid (putih)
   const isSolidPage = ["/indoor", "/outdoor", "/craft", "/contact"].some((p) =>
     location.pathname.startsWith(p),
   );
@@ -62,10 +78,10 @@ const Header = () => {
 
   return (
     <header
-      className={`fixed top-0 left-0 z-50 w-full transition-colors duration-300 ${
+      className={`fixed top-0 left-0 z-50 w-full transition-all duration-300 ${
         isSolid
           ? "bg-white/95 backdrop-blur-md shadow-[0_1px_0_rgba(0,0,0,0.06)]"
-          : "bg-transparent"
+          : GLASS_STYLE
       }`}
     >
       <div className="mx-auto flex h-16 max-w-[90rem] items-center justify-between px-5 sm:px-8 lg:px-12 md:h-20">
@@ -74,7 +90,7 @@ const Header = () => {
           <img
             src={VoilaHorizontal}
             alt="Indonesian Legal Wood"
-            className="h-auto w-20 sm:w-24"
+            className="h-auto w-24 sm:w-28 lg:w-32"
             onError={(e) => {
               e.currentTarget.style.display = "none";
               if (e.currentTarget.nextSibling) {
@@ -113,8 +129,8 @@ const Header = () => {
                       ? "text-stone-900"
                       : "text-stone-500 hover:text-stone-900"
                     : active
-                      ? "text-white"
-                      : "text-white/75 hover:text-white"
+                      ? GLASS_TEXT
+                      : GLASS_TEXT_MUTED
                 }`}
               >
                 {item.label}
@@ -122,7 +138,7 @@ const Header = () => {
                   className={`absolute -bottom-0.5 left-0 h-px w-full origin-left transition-transform duration-300 ${
                     active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
                   }`}
-                  style={{ backgroundColor: ACCENT }}
+                  style={{ backgroundColor: isSolid ? ACCENT : ACCENT_GLASS }}
                 />
               </Link>
             );
@@ -134,7 +150,7 @@ const Header = () => {
           type="button"
           onClick={() => setMenuOpen((v) => !v)}
           className={`relative flex h-10 w-10 items-center justify-center rounded-sm transition-colors md:hidden ${
-            isSolid ? "text-stone-900" : "text-white"
+            isSolid ? "text-stone-900" : GLASS_TEXT
           }`}
           aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
           aria-expanded={menuOpen}
