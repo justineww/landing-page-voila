@@ -4,39 +4,90 @@ import { FONT } from "../../constants/home";
 import { API_URL } from "../../constants/api";
 import catalogPdf from "../../storage/VoilaKatalog2026.pdf";
 
-// FONT = "'Poppins', sans-serif" — dari constants/home, sama seperti WelcomeSection
-// Heading WelcomeSection tidak set fontFamily (bug: nilai clamp masuk ke fontFamily),
-// sehingga jatuh ke inherit. Kita ikuti hal yang sama — heading tidak di-override.
-
-// WelcomeSection color palette
+// Palet sama dengan WelcomeSection / ContactSection / Header
 const COLORS = {
-  headingGray: "#7C7669", // same as WelcomeSection h2
-  bodyGray: "#8A847D", // same as WelcomeSection paragraph
-  sand: "#EDE8E2", // same as WelcomeSection slide bg
-  stone: "#C4B8AA", // slightly lighter accent
-  bark: "#B4AA9E", // muted label color
-  deep: "#4A453F", // dark text
-  cream: "#FAF8F4", // warm white bg
-  white: "#FFFFFF",
-  error: "#b85c38",
-  mutedText: "#8A847D",
+  heading: "#7C7669", // judul & tombol
+  body: "#7A746C", // teks isi (sedikit lebih tua agar terbaca di atas glass)
+  label: "#4A453F", // label & teks input
+  line: "rgba(124, 118, 105, 0.35)", // garis input di atas glass
+  lineFocus: "#7C7669",
+  placeholder: "#A39B90",
+  accent: "#8B5E3C", // fokus (coklat kayu, sama dengan header)
+  error: "#B85C38",
+  errorBg: "rgba(253, 240, 236, 0.85)",
+  errorBorder: "#F5C6B5",
 };
 
+const EMPTY_FORM = { name: "", email: "", message: "" };
+
+/* Picu unduhan PDF tanpa kena popup-blocker (dipanggil setelah await) */
+const triggerDownload = (url) => {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "Voila-Katalog-2026.pdf";
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+};
+
+const FileIcon = () => (
+  <svg
+    width="20"
+    height="24"
+    viewBox="0 0 20 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M3 1h9l6 6v15a1 1 0 01-1 1H3a1 1 0 01-1-1V2a1 1 0 011-1z"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M12 1v6h6M6 13h8M6 17h6"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+const DownloadIcon = () => (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+    <polyline points="7 10 12 15 17 10" />
+    <line x1="12" y1="15" x2="12" y2="3" />
+  </svg>
+);
+
 export default function Contact() {
-  const [form, setForm] = useState({ name: "", email: "", message: "" });
+  const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
-  const [status, setStatus] = useState("idle");
+  const [status, setStatus] = useState("idle"); // idle | loading | success | error
 
   const validate = () => {
-    const newErrors = {};
-    if (!form.name.trim()) newErrors.name = "Nama wajib diisi";
+    const next = {};
+    if (!form.name.trim()) next.name = "Nama wajib diisi";
     if (!form.email.trim()) {
-      newErrors.email = "Email wajib diisi";
+      next.email = "Email wajib diisi";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      newErrors.email = "Format email tidak valid";
+      next.email = "Format email tidak valid";
     }
-    if (!form.message.trim()) newErrors.message = "Pesan wajib diisi";
-    return newErrors;
+    if (!form.message.trim()) next.message = "Pesan wajib diisi";
+    return next;
   };
 
   const handleChange = (e) => {
@@ -47,11 +98,14 @@ export default function Contact() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (status === "loading") return;
+
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
     }
+
     setStatus("loading");
     try {
       const res = await fetch(`${API_URL}/api/catalog-requests`, {
@@ -62,7 +116,7 @@ export default function Contact() {
       const data = await res.json();
       if (data.success) {
         setStatus("success");
-        window.open(catalogPdf, "_blank");
+        triggerDownload(catalogPdf);
       } else {
         setStatus("error");
       }
@@ -72,9 +126,49 @@ export default function Contact() {
   };
 
   const handleReset = () => {
-    setForm({ name: "", email: "", message: "" });
+    setForm(EMPTY_FORM);
     setErrors({});
     setStatus("idle");
+  };
+
+  /* Satu field (label + input/textarea + pesan error).
+     Dipanggil sebagai fungsi, bukan komponen, agar input tidak kehilangan fokus. */
+  const Field = ({
+    name,
+    label,
+    type = "text",
+    placeholder,
+    autoComplete,
+    multiline,
+  }) => {
+    const hasError = Boolean(errors[name]);
+    const common = {
+      id: name,
+      name,
+      value: form[name],
+      onChange: handleChange,
+      placeholder,
+      "aria-invalid": hasError,
+      "aria-describedby": hasError ? `${name}-error` : undefined,
+      className: `ct-input${hasError ? " ct-input--error" : ""}`,
+    };
+    return (
+      <div className="ct-field">
+        <label className="ct-label" htmlFor={name}>
+          {label}
+        </label>
+        {multiline ? (
+          <textarea {...common} rows={4} />
+        ) : (
+          <input {...common} type={type} autoComplete={autoComplete} />
+        )}
+        {hasError && (
+          <p className="ct-error" id={`${name}-error`}>
+            {errors[name]}
+          </p>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -82,755 +176,345 @@ export default function Contact() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap');
 
-        .contact-page {
-          min-height: 100vh;
-          background-color: ${COLORS.white};
-          font-family: ${FONT};
+        /* ── Skala tipografi (satu keluarga font, 4 ukuran) ──
+           heading : clamp(2rem, 5vw, 3.4rem) / 300  → sama dengan "Welcome"
+           label   : 0.8125rem / 600
+           isi     : 0.9375rem / 400
+           kecil   : 0.8125rem / 400 (catatan & error)                    */
+
+        .ct-page {
           position: relative;
+          isolation: isolate;
+          min-height: 100vh;
           overflow: hidden;
+          font-family: ${FONT};
+          color: ${COLORS.body};
+          /* latar hangat: krem -> pasir -> krem */
+          background: linear-gradient(160deg, #F8F4EC 0%, #EFE6D6 48%, #F6F1E7 100%);
+          /* ruang untuk header fixed (h-16 di mobile, h-20 di md+) */
+          padding: calc(64px + clamp(32px, 6vw, 72px)) clamp(20px, 5vw, 80px) clamp(48px, 8vw, 96px);
+        }
+        .ct-page *, .ct-page *::before, .ct-page *::after { box-sizing: border-box; }
+
+        /* ── Blob warna di belakang (ini yang "ditembus" oleh glass) ── */
+        .ct-blob {
+          position: absolute;
+          z-index: -1;
+          border-radius: 50%;
+          filter: blur(70px);
+          pointer-events: none;
+        }
+        .ct-blob--wood {   /* coklat kayu, kanan atas */
+          top: -8%;
+          right: -10%;
+          width: clamp(280px, 48vw, 620px);
+          height: clamp(280px, 48vw, 620px);
+          background: radial-gradient(circle, rgba(201, 160, 112, 0.75) 0%, rgba(201, 160, 112, 0) 70%);
+        }
+        .ct-blob--sage {   /* hijau lembut senada logo, kiri bawah */
+          bottom: -12%;
+          left: -12%;
+          width: clamp(260px, 44vw, 560px);
+          height: clamp(260px, 44vw, 560px);
+          background: radial-gradient(circle, rgba(163, 190, 128, 0.6) 0%, rgba(163, 190, 128, 0) 70%);
+        }
+        .ct-blob--sand {   /* pasir terang, tengah */
+          top: 38%;
+          left: 34%;
+          width: clamp(200px, 30vw, 400px);
+          height: clamp(200px, 30vw, 400px);
+          background: radial-gradient(circle, rgba(255, 244, 222, 0.9) 0%, rgba(255, 244, 222, 0) 70%);
         }
 
-        .contact-wrapper {
-          position: relative;
-          z-index: 1;
+        .ct-inner {
+          max-width: 1100px;
+          margin: 0 auto;
           display: grid;
-          grid-template-columns: 380px 1fr;
-          min-height: 100vh;
+          grid-template-columns: minmax(0, 1fr);
+          gap: clamp(32px, 6vw, 56px);
         }
 
-        /* ── LEFT PANEL — warm stone, matching WelcomeSection heading color ── */
-        .contact-left {
-          background-color: ${COLORS.headingGray};
-          padding: 64px 48px;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          position: sticky;
-          top: 0;
-          height: 100vh;
-          overflow: hidden;
-        }
-
-        .contact-left::before {
-          content: '';
-          position: absolute;
-          top: -100px; right: -100px;
-          width: 350px; height: 350px;
-          border-radius: 50%;
-          background: radial-gradient(circle, rgba(237,232,226,0.12) 0%, transparent 70%);
-          pointer-events: none;
-        }
-
-        .contact-left::after {
-          content: '';
-          position: absolute;
-          bottom: -80px; left: -80px;
-          width: 280px; height: 280px;
-          border-radius: 50%;
-          background: radial-gradient(circle, rgba(196,184,170,0.12) 0%, transparent 70%);
-          pointer-events: none;
-        }
-
-        .brand-mark {
-          position: relative;
-          z-index: 1;
-        }
-
-        .brand-leaf {
-          width: 36px;
-          height: 36px;
-          margin-bottom: 12px;
-          opacity: 0.85;
-        }
-
-        .brand-name {
-          font-family: ${FONT};
-          font-size: 13px;
-          font-weight: 400;
-          letter-spacing: 0.3em;
-          color: ${COLORS.sand};
-          text-transform: uppercase;
-        }
-
-        .left-headline {
-          position: relative;
-          z-index: 1;
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          justify-content: center;
-        }
-
-        /* Heading: Poppins 300 — sama seperti WelcomeSection h2 yang inherit Poppins */
-        .left-headline h1 {
-          font-family: ${FONT};
-          font-size: clamp(2.6rem, 4vw, 3.6rem);
+        /* ── Kolom kiri: judul + penjelasan ── */
+        .ct-intro { display: flex; flex-direction: column; gap: 20px; }
+        .ct-heading {
+          margin: 0;
+          color: ${COLORS.heading};
+          font-size: clamp(2rem, 5vw, 3.4rem);
           font-weight: 300;
           line-height: 1.1;
           letter-spacing: 0.06em;
-          color: ${COLORS.cream};
-          margin: 0 0 24px;
         }
-
-        .left-headline h1 em {
-          font-style: italic;
-          color: ${COLORS.sand};
-        }
-
-        .left-divider {
-          width: 40px;
-          height: 1px;
-          background: ${COLORS.stone};
-          margin-bottom: 24px;
-          opacity: 0.6;
-        }
-
-        /* Body copy: mirrors WelcomeSection paragraph style */
-        .left-description {
-          font-family: ${FONT};
-          font-size: 0.875rem;
-          font-weight: 300;
+        .ct-lead {
+          margin: 0;
+          max-width: 420px;
+          font-size: 0.9375rem;
           line-height: 1.75;
-          color: ${COLORS.sand};
-          max-width: 260px;
         }
 
-        .catalogue-preview {
-          position: relative;
-          z-index: 1;
-          border: 1px solid rgba(237,232,226,0.25);
-          border-radius: 4px;
-          padding: 20px;
-          display: flex;
+        /* Elemen kaca (kartu form & chip file) */
+        .ct-glass {
+          background: linear-gradient(145deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.32));
+          -webkit-backdrop-filter: blur(22px) saturate(160%);
+          backdrop-filter: blur(22px) saturate(160%);
+          border: 1px solid rgba(255, 255, 255, 0.7);
+          box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.8),
+            0 20px 50px -20px rgba(90, 62, 38, 0.3);
+        }
+
+        .ct-file {
+          display: inline-flex;
           align-items: center;
-          gap: 16px;
-          background: rgba(255,255,255,0.06);
+          gap: 12px;
+          align-self: flex-start;
+          margin-top: 4px;
+          padding: 12px 18px;
+          border-radius: 14px;
+          color: ${COLORS.heading};
+        }
+        .ct-file-text { margin: 0; font-size: 0.9375rem; font-weight: 500; color: ${COLORS.label}; }
+        .ct-file-sub  { margin: 0; font-size: 0.8125rem; color: ${COLORS.body}; }
+
+        /* ── Kolom kanan: kartu glass berisi form ── */
+        .ct-form {
+          width: 100%;
+          max-width: 540px;
+          padding: clamp(24px, 5vw, 44px);
+          border-radius: 24px;
         }
 
-        .catalogue-icon {
-          width: 48px;
-          height: 60px;
-          background: ${COLORS.sand};
-          border-radius: 3px;
+        .ct-field { margin-bottom: 28px; }
+        .ct-label {
+          display: block;
+          margin-bottom: 6px;
+          font-size: 0.8125rem;
+          font-weight: 600;
+          color: ${COLORS.label};
+        }
+        .ct-input {
+          display: block;
+          width: 100%;
+          border: none;
+          border-bottom: 1px solid ${COLORS.line};
+          border-radius: 0;
+          background: transparent;
+          padding: 8px 0 12px;
+          font-family: ${FONT};
+          font-size: 0.9375rem;
+          font-weight: 400;
+          color: ${COLORS.label};
+          outline: none;
+          transition: border-color 0.25s ease;
+          resize: none;
+        }
+        textarea.ct-input { min-height: 96px; }
+        .ct-input::placeholder { color: ${COLORS.placeholder}; }
+        .ct-input:focus { border-bottom-color: ${COLORS.lineFocus}; }
+        .ct-input--error, .ct-input--error:focus { border-bottom-color: ${COLORS.error}; }
+        .ct-error {
+          margin: 6px 0 0;
+          font-size: 0.8125rem;
+          color: ${COLORS.error};
+        }
+
+        .ct-actions {
+          margin-top: 36px;
           display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 14px 20px;
+        }
+        .ct-btn {
+          display: inline-flex;
           align-items: center;
           justify-content: center;
-          flex-shrink: 0;
-          position: relative;
-          overflow: hidden;
-        }
-
-        .catalogue-icon::after {
-          content: '';
-          position: absolute;
-          top: 0; right: 0;
-          width: 12px; height: 12px;
-          background: ${COLORS.headingGray};
-          clip-path: polygon(100% 0, 0 0, 100% 100%);
-        }
-
-        .catalogue-icon svg {
-          color: ${COLORS.headingGray};
-          opacity: 0.85;
-        }
-
-        .catalogue-info p {
-          margin: 0;
-          font-family: ${FONT};
-          color: ${COLORS.stone};
-          font-size: 0.75rem;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-        }
-
-        .catalogue-info strong {
-          display: block;
-          color: ${COLORS.cream};
-          font-family: ${FONT};
-          font-size: 1rem;
-          font-weight: 400;
-          margin-top: 3px;
-        }
-
-        /* ── RIGHT PANEL ── */
-        .contact-right {
-          padding: 80px 72px;
-          display: flex;
-          align-items: center;
-          background: ${COLORS.white};
-        }
-
-        .form-container {
-          width: 100%;
-          max-width: 560px;
-        }
-
-        /* Eyebrow: same muted body color as WelcomeSection paragraph */
-        .form-eyebrow {
-          font-family: ${FONT};
-          font-size: 0.7rem;
-          letter-spacing: 0.25em;
-          text-transform: uppercase;
-          color: ${COLORS.bodyGray};
-          font-weight: 500;
-          margin-bottom: 12px;
-          display: flex;
-          align-items: center;
           gap: 10px;
-        }
-
-        .form-eyebrow::before {
-          content: '';
-          width: 24px;
-          height: 1px;
-          background: ${COLORS.bark};
-        }
-
-        /* Form title: Poppins 300, matching WelcomeSection h2 */
-        .form-title {
-          font-family: ${FONT};
-          font-size: clamp(2rem, 3vw, 3rem);
-          font-weight: 300;
-          letter-spacing: 0.04em;
-          color: ${COLORS.headingGray};
-          line-height: 1.1;
-          margin: 0 0 8px;
-        }
-
-        .form-subtitle {
-          font-family: ${FONT};
-          font-size: 0.875rem;
-          color: ${COLORS.mutedText};
-          margin: 0 0 52px;
-          font-weight: 300;
-          line-height: 1.75;
-        }
-
-        /* ── FIELD STYLES ── */
-        .field-group {
-          margin-bottom: 32px;
-        }
-
-        .field-label {
-          display: block;
-          font-family: ${FONT};
-          font-size: 0.7rem;
-          letter-spacing: 0.18em;
-          text-transform: uppercase;
-          color: ${COLORS.bark};
-          margin-bottom: 10px;
-          font-weight: 500;
-        }
-
-        .field-label span {
-          color: ${COLORS.bodyGray};
-          margin-left: 2px;
-        }
-
-        .field-input,
-        .field-textarea {
-          width: 100%;
+          padding: 14px 32px;
           border: none;
-          border-bottom: 1.5px solid ${COLORS.sand};
-          background: transparent;
-          padding: 10px 0 14px;
+          border-radius: 999px;
+          background: ${COLORS.heading};
+          color: #fff;
           font-family: ${FONT};
-          font-size: 1rem;
-          font-weight: 300;
-          color: ${COLORS.deep};
-          outline: none;
-          transition: border-color 0.3s ease;
-          box-sizing: border-box;
-        }
-
-        .field-input::placeholder,
-        .field-textarea::placeholder {
-          color: ${COLORS.stone};
-          font-weight: 300;
-        }
-
-        .field-input:focus,
-        .field-textarea:focus {
-          border-bottom-color: ${COLORS.bodyGray};
-        }
-
-        .field-input.has-error,
-        .field-textarea.has-error {
-          border-bottom-color: ${COLORS.error};
-        }
-
-        .field-textarea {
-          resize: none;
-          min-height: 100px;
-          display: block;
-        }
-
-        .field-error {
-          margin-top: 6px;
-          font-family: ${FONT};
-          font-size: 0.75rem;
-          color: ${COLORS.error};
-          display: flex;
-          align-items: center;
-          gap: 5px;
-        }
-
-        /* ── SUBMIT BUTTON — matches WelcomeSection's warm muted palette ── */
-        .submit-area {
-          margin-top: 48px;
-          display: flex;
-          align-items: center;
-          gap: 24px;
-        }
-
-        .submit-btn {
-          background: ${COLORS.headingGray};
-          color: ${COLORS.cream};
-          border: none;
-          padding: 16px 44px;
-          font-family: ${FONT};
-          font-size: 0.75rem;
-          letter-spacing: 0.2em;
-          text-transform: uppercase;
+          font-size: 0.9375rem;
           font-weight: 500;
+          text-decoration: none;
           cursor: pointer;
-          transition: all 0.3s ease;
-          position: relative;
-          overflow: hidden;
-          border-radius: 2px;
+          box-shadow: 0 8px 20px -8px rgba(90, 62, 38, 0.5);
+          transition: background 0.25s ease, transform 0.2s ease;
         }
+        .ct-btn:hover { background: #6A6458; transform: translateY(-1px); }
+        .ct-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .ct-btn:focus-visible,
+        .ct-link-btn:focus-visible { outline: 2px solid ${COLORS.accent}; outline-offset: 3px; }
+        .ct-note { margin: 0; font-size: 0.8125rem; line-height: 1.5; }
 
-        .submit-btn::before {
-          content: '';
-          position: absolute;
-          left: 0; top: 0; bottom: 0;
-          width: 0;
-          background: ${COLORS.bodyGray};
-          transition: width 0.35s ease;
-          z-index: 0;
-        }
-
-        .submit-btn:hover::before {
-          width: 100%;
-        }
-
-        .submit-btn span {
-          position: relative;
-          z-index: 1;
-        }
-
-        .submit-btn:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-
-        .submit-btn:disabled::before {
-          display: none;
-        }
-
-        .submit-note {
-          font-family: ${FONT};
-          font-size: 0.78rem;
-          color: ${COLORS.mutedText};
-          font-weight: 300;
+        .ct-banner {
+          margin-top: 20px;
+          padding: 12px 16px;
+          border: 1px solid ${COLORS.errorBorder};
+          border-radius: 12px;
+          background: ${COLORS.errorBg};
+          color: ${COLORS.error};
+          font-size: 0.875rem;
           line-height: 1.5;
         }
 
-        /* ── SUCCESS STATE ── */
-        .success-state {
-          text-align: center;
-          padding: 48px 0;
-          animation: fadeInUp 0.5s ease;
-        }
-
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(20px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-
-        .success-icon {
-          width: 72px;
-          height: 72px;
-          background: ${COLORS.headingGray};
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          margin: 0 auto 28px;
-        }
-
-        .success-icon svg {
-          color: white;
-        }
-
-        /* Success title: Poppins like WelcomeSection h2 */
-        .success-title {
-          font-family: ${FONT};
-          font-size: 2.2rem;
+        /* ── Tampilan sukses ── */
+        .ct-success { animation: ctFade 0.4s ease; }
+        .ct-success-title {
+          margin: 0 0 12px;
+          color: ${COLORS.heading};
+          font-size: clamp(1.5rem, 3vw, 2rem);
           font-weight: 300;
           letter-spacing: 0.04em;
-          color: ${COLORS.headingGray};
-          margin: 0 0 12px;
         }
-
-        .success-text {
-          font-family: ${FONT};
-          color: ${COLORS.mutedText};
-          font-size: 0.875rem;
-          line-height: 1.75;
-          font-weight: 300;
-          margin: 0 0 36px;
-        }
-
-        .download-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 10px;
-          background: ${COLORS.headingGray};
-          color: ${COLORS.cream};
-          border: none;
-          padding: 14px 36px;
-          font-family: ${FONT};
-          font-size: 0.75rem;
-          letter-spacing: 0.2em;
-          text-transform: uppercase;
-          font-weight: 500;
-          cursor: pointer;
-          border-radius: 2px;
-          text-decoration: none;
-          transition: background 0.3s;
-          margin-bottom: 16px;
-        }
-
-        .download-btn:hover {
-          background: ${COLORS.bodyGray};
-        }
-
-        .reset-link {
+        .ct-success-text { margin: 0 0 28px; font-size: 0.9375rem; line-height: 1.75; }
+        .ct-link-btn {
           display: block;
-          font-family: ${FONT};
-          font-size: 0.8rem;
-          color: ${COLORS.mutedText};
-          cursor: pointer;
-          background: none;
+          margin-top: 16px;
+          padding: 0;
           border: none;
-          text-decoration: underline;
-          margin-top: 12px;
-        }
-
-        .reset-link:hover {
-          color: ${COLORS.deep};
-        }
-
-        /* ── ERROR BANNER ── */
-        .error-banner {
-          background: #fdf0ec;
-          border: 1px solid #f5c6b5;
-          color: ${COLORS.error};
-          padding: 14px 20px;
-          border-radius: 3px;
+          background: none;
           font-family: ${FONT};
-          font-size: 0.85rem;
-          margin-top: 20px;
-          font-weight: 300;
+          font-size: 0.8125rem;
+          color: ${COLORS.body};
+          text-decoration: underline;
+          text-underline-offset: 3px;
+          cursor: pointer;
+        }
+        .ct-link-btn:hover { color: ${COLORS.label}; }
+        @keyframes ctFade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+        /* ── Tablet & desktop ── */
+        @media (min-width: 768px) {
+          .ct-page { padding-top: calc(80px + clamp(32px, 6vw, 72px)); }
+        }
+        @media (min-width: 900px) {
+          .ct-inner {
+            grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+            gap: clamp(48px, 7vw, 96px);
+            align-items: center;
+          }
+          .ct-form { justify-self: end; }
         }
 
-        /* ── RESPONSIVE ── */
-        @media (max-width: 900px) {
-          .contact-wrapper {
-            grid-template-columns: 1fr;
-          }
-          .contact-left {
-            position: relative;
-            height: auto;
-            padding: 48px 32px;
-          }
-          .left-headline h1 {
-            font-size: 2.4rem;
-          }
-          .contact-right {
-            padding: 48px 32px;
-          }
+        /* ── Mobile: blur lebih ringan agar tetap mulus ── */
+        @media (max-width: 767px) {
+          .ct-blob { filter: blur(50px); }
         }
-
         @media (max-width: 480px) {
-          .contact-right {
-            padding: 40px 24px;
-          }
-          .submit-area {
-            flex-direction: column;
-            align-items: flex-start;
-          }
+          .ct-actions { flex-direction: column; align-items: stretch; }
+          .ct-btn { width: 100%; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .ct-success { animation: none; }
+          .ct-input, .ct-btn { transition: none; }
+          .ct-btn:hover { transform: none; }
         }
       `}</style>
 
-      <div className="contact-page">
-        <div className="contact-wrapper">
-          {/* ── LEFT PANEL ── */}
-          <div className="contact-left">
-            <div className="brand-mark">
-              <svg
-                className="brand-leaf"
-                viewBox="0 0 36 36"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                {/* <path
-                  d="M18 4C18 4 6 10 6 22C6 28.627 11.373 34 18 34C24.627 34 30 28.627 30 22C30 10 18 4 18 4Z"
-                  fill="#EDE8E2"
-                  opacity="0.85"
-                />
-                <path */}
-                {/* d="M18 4V34"
-                  stroke="#C4B8AA"
-                  strokeWidth="1"
-                  opacity="0.6" */}
-                {/* /> */}
-              </svg>
-              {/* <p className="brand-name">Voila Outdoor</p> */}
-            </div>
+      <main className="ct-page">
+        {/* Blob warna latar */}
+        <span className="ct-blob ct-blob--wood" aria-hidden="true" />
+        <span className="ct-blob ct-blob--sage" aria-hidden="true" />
+        <span className="ct-blob ct-blob--sand" aria-hidden="true" />
 
-            <div className="left-headline">
-              <h1>
-                Download <em>Our</em>
-                <br />
-                Catalogue
-              </h1>
-              <div className="left-divider" />
-              <p className="left-description">
-                Temukan koleksi furnitur outdoor eksklusif kami. Isi formulir
-                singkat untuk mendapatkan akses ke katalog lengkap 2026.
-              </p>
-            </div>
-
-            <div className="catalogue-preview">
-              <div className="catalogue-icon">
-                <svg
-                  width="20"
-                  height="24"
-                  viewBox="0 0 20 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M3 0H13L19 6V22C19 23.105 18.105 24 17 24H3C1.895 24 1 23.105 1 22V2C1 0.895 1.895 0 3 0Z"
-                    fill="currentColor"
-                    fillOpacity="0.3"
-                  />
-                  <path
-                    d="M5 12H15M5 16H12"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
-              <div className="catalogue-info">
-                <p>Tersedia</p>
-                <strong>Catalogue 2026</strong>
+        <div className="ct-inner">
+          {/* ── KIRI: judul & penjelasan ── */}
+          <div className="ct-intro">
+            <h1 className="ct-heading">
+              Download Our
+              <br />
+              Catalogue
+            </h1>
+            <p className="ct-lead">
+              Temukan koleksi furnitur outdoor eksklusif kami. Isi formulir
+              singkat untuk mendapatkan katalog lengkap 2026.
+            </p>
+            <div className="ct-file ct-glass">
+              <FileIcon />
+              <div>
+                <p className="ct-file-text">Catalogue 2026</p>
+                <p className="ct-file-sub">File PDF</p>
               </div>
             </div>
           </div>
 
-          {/* ── RIGHT PANEL ── */}
-          <div className="contact-right">
-            <div className="form-container">
-              {status === "success" ? (
-                <div className="success-state">
-                  <div className="success-icon">
-                    <svg
-                      width="32"
-                      height="32"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  </div>
-                  <h2 className="success-title">Terima Kasih!</h2>
-                  <p className="success-text">
-                    Data Anda telah kami terima. Katalog sedang terunduh
-                    otomatis.
-                    <br />
-                    Jika unduhan tidak dimulai, klik tombol di bawah.
-                  </p>
-                  <a
-                    href={catalogPdf}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="download-btn"
+          {/* ── KANAN: kartu glass (form / sukses) ── */}
+          <div className="ct-form ct-glass">
+            {status === "success" ? (
+              <div className="ct-success" role="status">
+                <h2 className="ct-success-title">Terima kasih!</h2>
+                <p className="ct-success-text">
+                  Data Anda sudah kami terima dan katalog sedang diunduh. Jika
+                  unduhan tidak dimulai, klik tombol di bawah.
+                </p>
+                <a
+                  className="ct-btn"
+                  href={catalogPdf}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <DownloadIcon />
+                  Unduh katalog PDF
+                </a>
+                <button
+                  type="button"
+                  className="ct-link-btn"
+                  onClick={handleReset}
+                >
+                  Kembali ke formulir
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} noValidate>
+                {Field({
+                  name: "name",
+                  label: "Nama lengkap",
+                  placeholder: "Masukkan nama Anda",
+                  autoComplete: "name",
+                })}
+                {Field({
+                  name: "email",
+                  label: "Alamat email",
+                  type: "email",
+                  placeholder: "contoh@email.com",
+                  autoComplete: "email",
+                })}
+                {Field({
+                  name: "message",
+                  label: "Pesan",
+                  placeholder: "Ceritakan kebutuhan atau pertanyaan Anda",
+                  multiline: true,
+                })}
+
+                <div className="ct-actions">
+                  <button
+                    type="submit"
+                    className="ct-btn"
+                    disabled={status === "loading"}
                   >
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
-                      <polyline points="7 10 12 15 17 10" />
-                      <line x1="12" y1="15" x2="12" y2="3" />
-                    </svg>
-                    <span>Unduh Katalog PDF</span>
-                  </a>
-                  <button className="reset-link" onClick={handleReset}>
-                    Kembali ke formulir
+                    {status === "loading" ? "Mengirim..." : "Unduh katalog"}
                   </button>
-                </div>
-              ) : (
-                <>
-                  <p className="form-eyebrow">Katalog Eksklusif</p>
-                  <h2 className="form-title">
-                    Lengkapi Formulir
+                  <p className="ct-note">
+                    PDF terunduh otomatis
                     <br />
-                    Berikut Ini
-                  </h2>
-                  <p className="form-subtitle">
-                    Katalog akan otomatis terunduh setelah formulir berhasil
-                    dikirim.
+                    setelah formulir terkirim.
                   </p>
+                </div>
 
-                  <div>
-                    {/* Nama */}
-                    <div className="field-group">
-                      <label className="field-label" htmlFor="name">
-                        Nama Lengkap <span>*</span>
-                      </label>
-                      <input
-                        id="name"
-                        name="name"
-                        type="text"
-                        className={`field-input${errors.name ? " has-error" : ""}`}
-                        placeholder="Masukkan nama Anda"
-                        value={form.name}
-                        onChange={handleChange}
-                        autoComplete="name"
-                      />
-                      {errors.name && (
-                        <p className="field-error">
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                          >
-                            <circle cx="12" cy="12" r="10" />
-                            <line x1="12" y1="8" x2="12" y2="12" />
-                            <line x1="12" y1="16" x2="12.01" y2="16" />
-                          </svg>
-                          {errors.name}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Email */}
-                    <div className="field-group">
-                      <label className="field-label" htmlFor="email">
-                        Alamat Email <span>*</span>
-                      </label>
-                      <input
-                        id="email"
-                        name="email"
-                        type="email"
-                        className={`field-input${errors.email ? " has-error" : ""}`}
-                        placeholder="contoh@email.com"
-                        value={form.email}
-                        onChange={handleChange}
-                        autoComplete="email"
-                      />
-                      {errors.email && (
-                        <p className="field-error">
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                          >
-                            <circle cx="12" cy="12" r="10" />
-                            <line x1="12" y1="8" x2="12" y2="12" />
-                            <line x1="12" y1="16" x2="12.01" y2="16" />
-                          </svg>
-                          {errors.email}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Pesan */}
-                    <div className="field-group">
-                      <label className="field-label" htmlFor="message">
-                        Pesan <span>*</span>
-                      </label>
-                      <textarea
-                        id="message"
-                        name="message"
-                        rows={4}
-                        className={`field-textarea${errors.message ? " has-error" : ""}`}
-                        placeholder="Ceritakan kebutuhan atau pertanyaan Anda..."
-                        value={form.message}
-                        onChange={handleChange}
-                      />
-                      {errors.message && (
-                        <p className="field-error">
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                          >
-                            <circle cx="12" cy="12" r="10" />
-                            <line x1="12" y1="8" x2="12" y2="12" />
-                            <line x1="12" y1="16" x2="12.01" y2="16" />
-                          </svg>
-                          {errors.message}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="submit-area">
-                      <button
-                        className="submit-btn"
-                        onClick={handleSubmit}
-                        disabled={status === "loading"}
-                      >
-                        <span>
-                          {status === "loading"
-                            ? "Mengirim..."
-                            : "Unduh Katalog"}
-                        </span>
-                      </button>
-                      <p className="submit-note">
-                        PDF akan terunduh
-                        <br />
-                        otomatis setelah submit
-                      </p>
-                    </div>
-
-                    {status === "error" && (
-                      <div className="error-banner">
-                        Terjadi kesalahan. Pastikan server berjalan dan coba
-                        lagi.
-                      </div>
-                    )}
+                {status === "error" && (
+                  <div className="ct-banner" role="alert">
+                    Terjadi kesalahan saat mengirim. Periksa koneksi Anda lalu
+                    coba lagi.
                   </div>
-                </>
-              )}
-            </div>
+                )}
+              </form>
+            )}
           </div>
         </div>
-      </div>
+      </main>
     </>
   );
 }
