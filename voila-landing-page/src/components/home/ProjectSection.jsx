@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { IMAGE_BASE_URL, FONT, COUNTRY_FLAGS } from "../../constants/home";
+import { IMAGE_BASE_URL, FONT } from "../../constants/home";
 
 const FLAG_CODES = [
   { code: "id", label: "Indonesia" },
@@ -30,6 +30,14 @@ const ProjectSection = ({ texts, projects }) => {
         }
         .flag-circle img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
+        .project-section {
+          /* Teks sejajar dengan kontainer 1600px di layar besar, gambar tetap full-bleed */
+          --gutter: max(clamp(20px, 5vw, 80px), calc((100vw - 1600px) / 2));
+          width: 100%;
+          background: #F5F3EF;
+          overflow: hidden;
+        }
+
         /* Layout utama */
         .project-outer {
           display: flex;
@@ -46,8 +54,27 @@ const ProjectSection = ({ texts, projects }) => {
           width: 100%;
           max-width: 50%;
           flex: 1 1 50%;
-          padding: 48px 40px 48px 32px;
+          padding: 48px var(--gutter) 48px 32px;
           box-sizing: border-box;
+        }
+
+        .project-banner {
+          position: relative;
+          height: clamp(260px, 26vw, 460px);
+          overflow: hidden;
+        }
+
+        .project-body {
+          padding: 24px 32px 40px var(--gutter);
+        }
+
+        .project-paragraph {
+          color: #8A8A8A;
+          line-height: 1.8;
+          font-size: 0.95rem;
+          text-align: justify;
+          margin: 0 0 32px 0;
+          font-family: ${FONT};
         }
 
         .project-heading {
@@ -56,7 +83,7 @@ const ProjectSection = ({ texts, projects }) => {
           font-weight: 300;
           line-height: 1.1;
           letter-spacing: 0.06em;
-          margin-bottom: 24px;
+          margin: 0 0 24px 0;
         }
 
         .project-grid {
@@ -65,12 +92,36 @@ const ProjectSection = ({ texts, projects }) => {
           gap: 16px;
         }
 
+        .stat-row {
+          display: flex;
+          gap: 32px;
+          align-items: flex-end;
+          margin-bottom: 24px;
+          flex-wrap: wrap;
+        }
+
+        .stat-label {
+          color: #7E7768;
+          font-size: 0.8rem;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+          margin: 0 0 4px 0;
+          font-family: ${FONT};
+        }
+
         .stat-number {
           color: #7E7768;
           font-size: clamp(2.5rem, 5vw, 5rem);
           line-height: 1;
           font-weight: 700;
           font-family: ${FONT};
+          margin: 0;
+        }
+
+        .flag-row {
+          display: flex;
+          align-items: center;
+          padding-left: 8px;
         }
 
         /* Modal */
@@ -81,15 +132,46 @@ const ProjectSection = ({ texts, projects }) => {
 
         .modal-img { height: 380px; }
 
-        /* TABLET */
+        /* LAYAR SANGAT LEBAR */
+        @media (min-width: 1921px) {
+          .project-paragraph { font-size: 1.0625rem; }
+          .project-grid { gap: 20px; }
+        }
+
+        /* TABLET & MOBILE: satu kolom + rata tengah */
         @media (max-width: 900px) {
           .project-left, .project-right {
             max-width: 100%;
             flex: 1 1 100%;
           }
 
+          .project-body {
+            padding: 24px 24px 8px;
+            text-align: center;
+          }
+
+          .project-paragraph {
+            text-align: center;
+            max-width: 640px;
+            margin: 0 auto 32px;
+          }
+
+          .stat-row {
+            justify-content: center;
+            gap: 32px;
+          }
+
+          .flag-row {
+            justify-content: center;
+            padding-left: 8px;
+          }
+
           .project-right {
-            padding: 32px 24px;
+            padding: 32px 24px 40px;
+          }
+
+          .project-heading {
+            text-align: center;
           }
 
           .project-grid {
@@ -108,8 +190,12 @@ const ProjectSection = ({ texts, projects }) => {
 
         /* MOBILE */
         @media (max-width: 640px) {
+          .project-body {
+            padding: 20px 16px 8px;
+          }
+
           .project-right {
-            padding: 24px 16px;
+            padding: 24px 16px 32px;
           }
 
           .project-grid {
@@ -118,7 +204,7 @@ const ProjectSection = ({ texts, projects }) => {
           }
 
           .stat-row {
-            gap: 24px !important;
+            gap: 24px;
           }
 
           .flag-circle {
@@ -126,17 +212,12 @@ const ProjectSection = ({ texts, projects }) => {
             height: 36px;
           }
         }
-
-        @media (max-width: 400px) {
-          .project-grid {
-            grid-template-columns: repeat(2, 1fr);
-          }
-        }
       `}</style>
 
       {/* MODAL */}
       {selectedProject && (
         <div
+          onClick={() => setSelectedProject(null)}
           style={{
             position: "fixed",
             inset: 0,
@@ -149,6 +230,7 @@ const ProjectSection = ({ texts, projects }) => {
           }}
         >
           <div
+            onClick={(e) => e.stopPropagation()}
             style={{
               background: "white",
               maxWidth: "900px",
@@ -224,17 +306,11 @@ const ProjectSection = ({ texts, projects }) => {
         </div>
       )}
 
-      <section style={{ width: "100%", background: "#F5F3EF" }}>
+      <section className="project-section">
         <div className="project-outer">
           {/* LEFT COLUMN */}
           <div className="project-left">
-            <div
-              style={{
-                position: "relative",
-                height: "340px",
-                overflow: "hidden",
-              }}
-            >
+            <div className="project-banner">
               {projects.length > 0 ? (
                 <img
                   src={`${IMAGE_BASE_URL}${projects[0].image_url}`}
@@ -274,31 +350,13 @@ const ProjectSection = ({ texts, projects }) => {
               />
             </div>
 
-            <div style={{ padding: "24px 32px 40px" }}>
-              <p
-                style={{
-                  color: "#8A8A8A",
-                  lineHeight: "1.8",
-                  fontSize: "0.95rem",
-                  textAlign: "justify",
-                  marginBottom: "32px",
-                  fontFamily: FONT,
-                }}
-              >
+            <div className="project-body">
+              <p className="project-paragraph">
                 {texts.project_paragraph ||
                   "Menunggu teks project dari database..."}
               </p>
 
-              <div
-                className="stat-row"
-                style={{
-                  display: "flex",
-                  gap: "32px",
-                  alignItems: "flex-end",
-                  marginBottom: "24px",
-                  flexWrap: "wrap",
-                }}
-              >
+              <div className="stat-row">
                 {[
                   {
                     label: "COUNTRY",
@@ -314,31 +372,14 @@ const ProjectSection = ({ texts, projects }) => {
                   },
                 ].map((stat) => (
                   <div key={stat.label}>
-                    <p
-                      style={{
-                        color: "#7E7768",
-                        fontSize: "0.8rem",
-                        letterSpacing: "0.1em",
-                        textTransform: "uppercase",
-                        marginBottom: "4px",
-                        fontFamily: FONT,
-                      }}
-                    >
-                      {stat.label}
-                    </p>
+                    <p className="stat-label">{stat.label}</p>
                     <p className="stat-number">{stat.value}</p>
                   </div>
                 ))}
               </div>
 
               {/* FLAG CIRCLES */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  paddingLeft: "8px",
-                }}
-              >
+              <div className="flag-row">
                 {FLAG_CODES.map((flag, i) => (
                   <div
                     key={i}
@@ -409,6 +450,7 @@ const ProjectSection = ({ texts, projects }) => {
                             fontSize: "0.8rem",
                             fontFamily: FONT,
                             fontWeight: "600",
+                            margin: 0,
                           }}
                         >
                           {project.title}

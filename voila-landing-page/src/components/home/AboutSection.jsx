@@ -1,7 +1,18 @@
 import React, { useState, useEffect } from "react";
 import { IMAGE_BASE_URL, FONT } from "../../constants/home";
 
-const AboutSection = ({ texts, aboutGallery, aboutSideImage }) => {
+const AboutSection = ({
+  texts: textsProp,
+  aboutGallery: aboutGalleryProp,
+  aboutSideImage: aboutSideImageProp,
+}) => {
+  // Aman untuk undefined maupun null
+  const texts = textsProp ?? {};
+  const aboutGallery = Array.isArray(aboutGalleryProp) ? aboutGalleryProp : [];
+  const aboutSideImage = Array.isArray(aboutSideImageProp)
+    ? aboutSideImageProp
+    : [];
+
   const [currentSlide, setCurrentSlide] = useState(0);
 
   useEffect(() => {
@@ -40,6 +51,15 @@ const AboutSection = ({ texts, aboutGallery, aboutSideImage }) => {
         }
 
         /* ── DESKTOP ── */
+        .about-section {
+          /* Teks sejajar dengan kontainer 1600px di layar besar, gambar tetap full-bleed */
+          --gutter: max(clamp(20px, 5vw, 80px), calc((100vw - 1600px) / 2));
+          width: 100%;
+          background: #FFFFFF;
+          overflow: hidden;
+          position: relative;
+        }
+
         .about-wrapper {
           display: flex;
           min-height: 800px;
@@ -48,10 +68,30 @@ const AboutSection = ({ texts, aboutGallery, aboutSideImage }) => {
 
         .about-left {
           width: 52%;
-          padding: 80px 60px 280px 72px;
+          box-sizing: border-box;
+          padding: 80px 60px 280px var(--gutter);
           position: relative;
           z-index: 3;
           background: #FFFFFF;
+        }
+
+        .about-title {
+          color: #7C7669;
+          font-size: clamp(2.2rem, 4vw, 4.2rem);
+          font-weight: 300;
+          letter-spacing: 0.06em;
+          margin: 0 0 32px 0;
+          line-height: 1.1;
+        }
+
+        .about-text {
+          color: #6B6560;
+          line-height: 1.75;
+          font-size: 1rem;
+          max-width: 600px;
+          text-align: justify;
+          font-weight: 300;
+          margin: 0;
         }
 
         .about-right {
@@ -71,7 +111,21 @@ const AboutSection = ({ texts, aboutGallery, aboutSideImage }) => {
           overflow: hidden;
         }
 
-        /* ── TABLET ── */
+        /* Fade tepi kanan — hanya dipakai di layar sangat lebar */
+        .about-edge-fade { display: none; }
+
+        /* ── LAYAR SANGAT LEBAR ── */
+        @media (min-width: 1921px) {
+          .about-wrapper { min-height: 880px; }
+          .about-right { min-height: 880px; }
+          .about-text { font-size: 1.0625rem; max-width: 640px; }
+          .gallery-card {
+            width: 240px !important;
+            height: 180px !important;
+          }
+        }
+
+        /* ── TABLET & MOBILE: kolom + rata tengah ── */
         @media (max-width: 1024px) {
           .about-wrapper {
             flex-direction: column;
@@ -80,7 +134,15 @@ const AboutSection = ({ texts, aboutGallery, aboutSideImage }) => {
 
           .about-left {
             width: 100%;
-            padding: 48px 32px 48px 32px;
+            padding: 48px 32px;
+            text-align: center;
+          }
+
+          .about-title { margin-bottom: 24px; }
+
+          .about-text {
+            text-align: center;
+            margin: 0 auto;
           }
 
           .about-right {
@@ -97,12 +159,13 @@ const AboutSection = ({ texts, aboutGallery, aboutSideImage }) => {
           }
 
           .center-fade { display: none; }
+          .about-fade-left { display: none; }
         }
 
         /* ── MOBILE ── */
         @media (max-width: 640px) {
           .about-left {
-            padding: 36px 20px 36px 20px;
+            padding: 36px 20px;
           }
 
           .about-right {
@@ -117,40 +180,13 @@ const AboutSection = ({ texts, aboutGallery, aboutSideImage }) => {
         }
       `}</style>
 
-      <section
-        style={{
-          width: "100%",
-          background: "#FFFFFF",
-          overflow: "hidden",
-          position: "relative",
-        }}
-      >
+      <section className="about-section">
         <div className="about-wrapper">
           {/* LEFT CONTENT */}
           <div className="about-left">
-            <h2
-              style={{
-                color: "#7C7669",
-                fontSize: "clamp(2.2rem, 4vw, 4.2rem)",
-                fontWeight: "300",
-                letterSpacing: "0.06em",
-                marginBottom: "32px",
-                lineHeight: 1.1,
-              }}
-            >
-              ABOUT US
-            </h2>
+            <h2 className="about-title">ABOUT US</h2>
 
-            <p
-              style={{
-                color: "#6B6560",
-                lineHeight: "1.75",
-                fontSize: "1rem",
-                maxWidth: "600px",
-                textAlign: "justify",
-                fontWeight: "300",
-              }}
-            >
+            <p className="about-text">
               {texts.about_us || "Menunggu teks dari database..."}
             </p>
           </div>
@@ -189,8 +225,9 @@ const AboutSection = ({ texts, aboutGallery, aboutSideImage }) => {
               </div>
             )}
 
-            {/* Fade overlay — hanya di desktop (left fade) */}
+            {/* Fade overlay kiri — hanya di desktop */}
             <div
+              className="about-fade-left"
               style={{
                 position: "absolute",
                 inset: 0,

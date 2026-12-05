@@ -14,6 +14,52 @@ const toHref = {
     /^https?:\/\//i.test(v.trim()) ? v.trim() : `https://${v.trim()}`,
 };
 
+/* ─── ikon kecil (stroke, mengikuti warna teks) ───────────── */
+const Icon = ({ children }) => (
+  <svg
+    className="cs-icon"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
+
+const ICONS = {
+  phone: (
+    <Icon>
+      <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" />
+    </Icon>
+  ),
+  email: (
+    <Icon>
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <polyline points="22,6 12,13 2,6" />
+    </Icon>
+  ),
+  instagram: (
+    <Icon>
+      <rect x="2" y="2" width="20" height="20" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+    </Icon>
+  ),
+  web: (
+    <Icon>
+      <circle cx="12" cy="12" r="10" />
+      <line x1="2" y1="12" x2="22" y2="12" />
+      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+    </Icon>
+  ),
+};
+
 const WaIcon = () => (
   <svg
     width="20"
@@ -26,10 +72,13 @@ const WaIcon = () => (
   </svg>
 );
 
-/* ─── satu item kontak: label kecil + isi ─────────────────── */
-const Item = ({ label, value, href }) => (
+/* ─── satu item kontak: label kecil (+ikon) + isi ─────────── */
+const Item = ({ label, value, href, icon }) => (
   <div className="cs-item">
-    <p className="cs-label">{label}</p>
+    <p className="cs-label">
+      {icon && ICONS[icon]}
+      {label}
+    </p>
     {href ? (
       <a
         className="cs-value cs-link"
@@ -46,24 +95,32 @@ const Item = ({ label, value, href }) => (
 );
 
 /* ─── main component ──────────────────────────────────────── */
-const ContactSection = ({ texts = {}, contactImage = [] }) => {
+const ContactSection = ({
+  texts: textsProp,
+  contactImage: contactImageProp,
+}) => {
+  const texts = textsProp ?? {};
+  const contactImage = Array.isArray(contactImageProp) ? contactImageProp : [];
+
   const phone = texts.contact_phone || "+62 813 2657 7242";
   const email = texts.contact_email || "opsvoilaliving@gmail.com";
   const ig = texts.contact_ig || "@voilaliving_living_indonesia";
   const web = texts.contact_web || "www.voilaliving.com";
 
   const waLink = `https://wa.me/${phone.replace(/\D/g, "")}`;
-  const heroImage = contactImage?.[0]?.image_url;
+  const heroImage = contactImage[0]?.image_url;
 
   return (
     <>
       <style>{`
-        /* ── Skala tipografi (satu keluarga font, 4 ukuran) ──
+        /* ── Skala tipografi (satu keluarga font) ──
            heading : clamp(2rem, 5vw, 3.4rem) / 300  → sama dengan "Welcome"
            label   : 0.8125rem / 600
            isi     : 0.9375rem / 400
            tombol  : 0.9375rem / 600                                     */
         .cs {
+          /* Teks sejajar dengan kontainer 1600px di layar besar; foto & peta tetap full-bleed */
+          --gutter: max(clamp(20px, 5vw, 80px), calc((100vw - 1600px) / 2));
           width: 100%;
           background: #fff;
           font-family: ${FONT};
@@ -72,57 +129,41 @@ const ContactSection = ({ texts = {}, contactImage = [] }) => {
         }
         .cs *, .cs *::before, .cs *::after { box-sizing: border-box; }
 
-        /* ── Blok atas: detail | foto ── */
+        /* ═════ BARIS ATAS: logo + penghargaan | foto ═════ */
         .cs-top {
           display: grid;
           grid-template-columns: minmax(0, 1fr);
         }
-        .cs-info {
-          padding: clamp(32px, 6vw, 72px) clamp(20px, 5vw, 80px);
+
+        .cs-brand {
+          padding: clamp(32px, 6vw, 64px) var(--gutter);
           display: flex;
           flex-direction: column;
           justify-content: center;
+          align-items: center;
           gap: clamp(24px, 4vw, 40px);
+          text-align: center;
         }
-        .cs-heading {
-          margin: 0;
-          color: #7C7669;
-          font-size: clamp(2rem, 5vw, 3.4rem);
-          font-weight: 300;
-          line-height: 1.1;
-          letter-spacing: 0.06em;
+        .cs-logo {
+          width: clamp(200px, 36vw, 380px);
+          height: auto;
+          display: block;
         }
-        .cs-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-          gap: 28px 40px;
+        .cs-awards {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: center;
+          gap: clamp(10px, 2vw, 18px);
         }
-        .cs-item { min-width: 0; }
-        .cs-label {
-          margin: 0 0 4px;
-          font-size: 0.8125rem;
-          font-weight: 600;
-          color: #4A4640;
+        .cs-awards img {
+          width: clamp(52px, 12vw, 80px);
+          height: clamp(52px, 12vw, 80px);
+          object-fit: contain;
+          display: block;
         }
-        .cs-value {
-          margin: 0;
-          font-size: 0.9375rem;
-          font-weight: 400;
-          line-height: 1.7;
-          color: #7E7768;
-          white-space: pre-line;
-          overflow-wrap: anywhere;
-        }
-        .cs-link {
-          display: inline-block;
-          text-decoration: none;
-          transition: color 0.2s ease;
-        }
-        .cs-link:hover { color: #4A4640; text-decoration: underline; text-underline-offset: 3px; }
-        .cs-link:focus-visible,
-        .cs-wa:focus-visible { outline: 2px solid #8B5E3C; outline-offset: 3px; }
 
-        /* ── Foto + tombol WhatsApp ── */
+        /* Foto + tombol WhatsApp */
         .cs-photo {
           position: relative;
           min-height: clamp(220px, 55vw, 340px);
@@ -139,7 +180,10 @@ const ContactSection = ({ texts = {}, contactImage = [] }) => {
         }
         .cs-wa {
           position: absolute;
-          right: clamp(16px, 3vw, 32px);
+          left: 0;
+          right: 0;
+          margin-inline: auto;
+          width: fit-content;
           bottom: clamp(16px, 3vw, 32px);
           display: inline-flex;
           align-items: center;
@@ -158,39 +202,125 @@ const ContactSection = ({ texts = {}, contactImage = [] }) => {
         }
         .cs-wa:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(37, 211, 102, 0.4); }
 
-        /* ── Peta ── */
-        .cs-map {
+        /* ═════ BARIS BAWAH: peta | contact us ═════ */
+        .cs-bottom {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
           border-top: 1px solid #f0ebe3;
-          height: clamp(240px, 40vw, 360px);
+        }
+
+        .cs-map {
+          order: 2;
+          height: clamp(260px, 55vw, 360px);
+          background: #f0ebe3;
         }
         .cs-map iframe { width: 100%; height: 100%; border: 0; display: block; }
 
-        /* ── Footer: logo + penghargaan ── */
-        .cs-foot {
-          border-top: 1px solid #f0ebe3;
-          padding: clamp(24px, 4vw, 40px) clamp(20px, 5vw, 80px);
+        .cs-info {
+          order: 1;
+          padding: clamp(32px, 6vw, 56px) var(--gutter);
           display: flex;
-          flex-wrap: wrap;
+          flex-direction: column;
+          justify-content: center;
           align-items: center;
-          justify-content: space-between;
-          gap: 20px 32px;
+          text-align: center;
+          gap: clamp(24px, 4vw, 36px);
         }
-        .cs-logo { width: clamp(120px, 18vw, 170px); height: auto; display: block; }
-        .cs-awards { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(10px, 2vw, 18px); }
-        .cs-awards img {
-          width: clamp(40px, 6vw, 56px);
-          height: clamp(40px, 6vw, 56px);
-          object-fit: contain;
-          display: block;
+        .cs-heading {
+          margin: 0;
+          color: #7C7669;
+          font-size: clamp(2rem, 5vw, 3.4rem);
+          font-weight: 300;
+          line-height: 1.1;
+          letter-spacing: 0.06em;
         }
 
-        /* ── Desktop: detail kiri, foto kanan setinggi blok ── */
+        /* Dua kolom: alamat | kontak (otomatis jadi 1 kolom jika sempit) */
+        .cs-cols {
+          width: 100%;
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+          gap: 28px clamp(24px, 4vw, 56px);
+        }
+        .cs-col {
+          display: flex;
+          flex-direction: column;
+          gap: 24px;
+          min-width: 0;
+        }
+
+        .cs-item { min-width: 0; }
+        .cs-label {
+          margin: 0 0 4px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          font-size: 0.8125rem;
+          font-weight: 600;
+          color: #4A4640;
+        }
+        .cs-icon { flex-shrink: 0; color: #7E7768; }
+        .cs-value {
+          margin: 0;
+          font-size: 0.9375rem;
+          font-weight: 400;
+          line-height: 1.7;
+          color: #7E7768;
+          white-space: pre-line;
+          overflow-wrap: anywhere;
+        }
+        .cs-link {
+          display: inline-block;
+          text-decoration: none;
+          transition: color 0.2s ease;
+        }
+        .cs-link:hover { color: #4A4640; text-decoration: underline; text-underline-offset: 3px; }
+        .cs-link:focus-visible,
+        .cs-wa:focus-visible { outline: 2px solid #8B5E3C; outline-offset: 3px; }
+
+        /* ═════ DESKTOP (≥ 900px) ═════ */
         @media (min-width: 900px) {
           .cs-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-          .cs-photo { min-height: 420px; }
+
+          .cs-brand {
+            align-items: flex-start;
+            text-align: left;
+          }
+          .cs-awards { justify-content: flex-start; }
+          .cs-awards img {
+            width: clamp(56px, 5.5vw, 96px);
+            height: clamp(56px, 5.5vw, 96px);
+          }
+
+          .cs-photo { min-height: 400px; }
+          .cs-wa {
+            left: auto;
+            right: clamp(16px, 3vw, 32px);
+            margin-inline: 0;
+          }
+
+          .cs-bottom { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+          .cs-map { order: 1; height: auto; min-height: 360px; }
+          .cs-info {
+            order: 2;
+            align-items: flex-start;
+            text-align: left;
+            padding-left: clamp(32px, 4vw, 64px);
+          }
+          .cs-label { justify-content: flex-start; }
         }
 
-        /* ── Mobile kecil: tombol WA tetap muat ── */
+        /* ═════ LAYAR SANGAT LEBAR (> 1920px) ═════ */
+        @media (min-width: 1921px) {
+          .cs-photo { min-height: 480px; }
+          .cs-map { min-height: 420px; }
+          .cs-value { font-size: 1rem; }
+          .cs-logo { width: 440px; }
+          .cs-awards img { width: 112px; height: 112px; }
+        }
+
+        /* ═════ MOBILE KECIL ═════ */
         @media (max-width: 380px) {
           .cs-wa { padding: 10px 18px; }
         }
@@ -202,30 +332,18 @@ const ContactSection = ({ texts = {}, contactImage = [] }) => {
       `}</style>
 
       <section className="cs">
-        {/* ══ ATAS: Detail kontak | Foto ══ */}
+        {/* ══ ATAS: Logo + penghargaan | Foto ══ */}
         <div className="cs-top">
-          <div className="cs-info">
-            <h2 className="cs-heading">CONTACT US</h2>
-
-            <div className="cs-grid">
-              <Item
-                label="Office"
-                value={
-                  texts.contact_office ||
-                  "Sekarpetak RT.02,\nBangunjiwo, Kasihan,\nBantul, Yogyakarta"
-                }
-              />
-              <Item
-                label="Factory"
-                value={
-                  texts.contact_factory ||
-                  "Jl. Solo–Purwodadi,\nDusun II, Karangjati,\nKec. Kalijambe, Kabupaten Sragen,\nJateng"
-                }
-              />
-              <Item label="Phone" value={phone} href={toHref.phone(phone)} />
-              <Item label="Email" value={email} href={toHref.email(email)} />
-              <Item label="Instagram" value={ig} href={toHref.instagram(ig)} />
-              <Item label="Website" value={web} href={toHref.web(web)} />
+          <div className="cs-brand">
+            <img className="cs-logo" src={LogoVoila} alt="Voila Living" />
+            <div className="cs-awards">
+              {Array.from({ length: AWARD_COUNT }).map((_, i) => (
+                <img
+                  key={i}
+                  src={IndonesianLegalWood}
+                  alt="Indonesian Legal Wood"
+                />
+              ))}
             </div>
           </div>
 
@@ -240,27 +358,67 @@ const ContactSection = ({ texts = {}, contactImage = [] }) => {
           </div>
         </div>
 
-        {/* ══ TENGAH: Peta ══ */}
-        <div className="cs-map">
-          <iframe
-            title="Voila Living Location"
-            src="https://maps.google.com/maps?q=VOILA%20LIVING%20%2F%20TEAK%20IS%20BEAUTIFUL%2C%20Sekarpetak%20RT.02%20Bangunjiwo%20Kasihan%20Bantul%20Yogyakarta&output=embed"
-            allowFullScreen
-            loading="lazy"
-          />
-        </div>
+        {/* ══ BAWAH: Peta | Contact us ══ */}
+        <div className="cs-bottom">
+          <div className="cs-map">
+            <iframe
+              title="Voila Living Location"
+              src="https://maps.google.com/maps?q=VOILA%20LIVING%20%2F%20TEAK%20IS%20BEAUTIFUL%2C%20Sekarpetak%20RT.02%20Bangunjiwo%20Kasihan%20Bantul%20Yogyakarta&output=embed"
+              allowFullScreen
+              loading="lazy"
+            />
+          </div>
 
-        {/* ══ BAWAH: Logo + penghargaan ══ */}
-        <div className="cs-foot">
-          <img className="cs-logo" src={LogoVoila} alt="Voila Living" />
-          <div className="cs-awards">
-            {Array.from({ length: AWARD_COUNT }).map((_, i) => (
-              <img
-                key={i}
-                src={IndonesianLegalWood}
-                alt="Indonesian Legal Wood"
-              />
-            ))}
+          <div className="cs-info">
+            <h2 className="cs-heading">CONTACT US</h2>
+
+            <div className="cs-cols">
+              {/* Kolom alamat */}
+              <div className="cs-col">
+                <Item
+                  label="Office"
+                  value={
+                    texts.contact_office ||
+                    "Sekarpetak RT.02,\nBangunjiwo, Kasihan,\nBantul, Yogyakarta"
+                  }
+                />
+                <Item
+                  label="Factory"
+                  value={
+                    texts.contact_factory ||
+                    "Jl. Solo–Purwodadi,\nDusun II, Karangjati,\nKec. Kalijambe, Kabupaten Sragen,\nJateng"
+                  }
+                />
+              </div>
+
+              {/* Kolom kontak */}
+              <div className="cs-col">
+                <Item
+                  icon="phone"
+                  label="Phone"
+                  value={phone}
+                  href={toHref.phone(phone)}
+                />
+                <Item
+                  icon="email"
+                  label="Email"
+                  value={email}
+                  href={toHref.email(email)}
+                />
+                <Item
+                  icon="instagram"
+                  label="Instagram"
+                  value={ig}
+                  href={toHref.instagram(ig)}
+                />
+                <Item
+                  icon="web"
+                  label="Website"
+                  value={web}
+                  href={toHref.web(web)}
+                />
+              </div>
+            </div>
           </div>
         </div>
       </section>

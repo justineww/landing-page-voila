@@ -26,6 +26,7 @@ const WelcomeSection = ({ texts, sliders }) => {
     <>
       <style>{`
         .welcome-section {
+          --gutter: max(clamp(20px, 5vw, 80px), calc((100vw - 1600px) / 2));
           width: 100%;
           background: #FFFFFF;
           padding: 48px 0 32px 0;
@@ -40,7 +41,7 @@ const WelcomeSection = ({ texts, sliders }) => {
 
         .welcome-text {
           flex: 1 1 45%;
-          padding: 0 40px 0 48px;
+          padding: 0 40px 0 var(--gutter);
           box-sizing: border-box;
           min-width: 260px;
         }
@@ -51,7 +52,7 @@ const WelcomeSection = ({ texts, sliders }) => {
           font-weight: 300;
           line-height: 1.1;
           letter-spacing: 0.06em;
-          margin-bottom: 20px;
+          margin: 0 0 20px 0;
         }
 
         .welcome-para {
@@ -97,7 +98,16 @@ const WelcomeSection = ({ texts, sliders }) => {
           box-shadow: 0 2px 8px rgba(0,0,0,0.10);
         }
 
-        /* MOBILE */
+        /* Layar sangat lebar: slider sedikit lebih tinggi agar proporsional */
+        @media (min-width: 1921px) {
+          .welcome-slider { height: 320px; }
+          .welcome-card {
+            width: min(400px, 80vw);
+            height: min(280px, calc(100% - 40px));
+          }
+        }
+
+        /* TABLET & MOBILE: semua rata tengah */
         @media (max-width: 768px) {
           .welcome-section {
             padding: 36px 0 24px 0;
@@ -107,6 +117,12 @@ const WelcomeSection = ({ texts, sliders }) => {
             flex: 1 1 100%;
             padding: 0 24px;
             margin-bottom: 28px;
+            text-align: center;
+          }
+
+          .welcome-para {
+            text-align: center;
+            margin: 0 auto;
           }
 
           .welcome-slider {
@@ -194,6 +210,8 @@ const WelcomeSection = ({ texts, sliders }) => {
                             style={{
                               width: "100%",
                               height: "100%",
+                              objectFit: "cover",
+                              display: "block",
                               boxSizing: "border-box",
                             }}
                           />
