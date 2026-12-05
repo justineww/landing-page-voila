@@ -533,6 +533,78 @@ app.post("/api/projects", upload.single("image"), (req, res) => {
   );
 });
 
+// Edit project: judul & deskripsi wajib, foto opsional.
+// Jika foto diganti, foto lama dihapus dari folder uploads setelah update berhasil.
+app.put("/api/projects/:id", upload.single("image"), (req, res) => {
+  const { id } = req.params;
+  const { title, description } = req.body;
+
+  if (!title || !description) {
+    if (req.file) fs.unlink(req.file.path, () => {});
+
+    return res.status(400).json({
+      success: false,
+      message: "Judul dan deskripsi wajib diisi!",
+    });
+  }
+
+  // Ambil foto lama dulu, supaya bisa dihapus dari folder jika diganti
+  db.query("SELECT image_url FROM projects WHERE id = ?", [id], (err, rows) => {
+    if (err) {
+      if (req.file) fs.unlink(req.file.path, () => {});
+
+      return res.status(500).json({
+        success: false,
+        error: err.message,
+      });
+    }
+
+    if (rows.length === 0) {
+      if (req.file) fs.unlink(req.file.path, () => {});
+
+      return res.status(404).json({
+        success: false,
+        message: "Project tidak ditemukan",
+      });
+    }
+
+    const oldImage = rows[0].image_url;
+
+    let sql;
+    let params;
+
+    if (req.file) {
+      sql =
+        "UPDATE projects SET title = ?, description = ?, image_url = ? WHERE id = ?";
+      params = [title, description, req.file.filename, id];
+    } else {
+      sql = "UPDATE projects SET title = ?, description = ? WHERE id = ?";
+      params = [title, description, id];
+    }
+
+    db.query(sql, params, (updateErr) => {
+      if (updateErr) {
+        if (req.file) fs.unlink(req.file.path, () => {});
+
+        return res.status(500).json({
+          success: false,
+          error: updateErr.message,
+        });
+      }
+
+      // Hapus foto lama hanya jika foto baru berhasil disimpan
+      if (req.file && oldImage) {
+        fs.unlink(path.join(uploadDir, path.basename(oldImage)), () => {});
+      }
+
+      res.json({
+        success: true,
+        message: "Project berhasil diperbarui!",
+      });
+    });
+  });
+});
+
 app.delete("/api/projects/:id", (req, res) => {
   db.query("DELETE FROM projects WHERE id = ?", [req.params.id], (err) => {
     if (err) {
