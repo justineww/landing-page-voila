@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 
 import { API_URL } from "../../../constants/api";
+
+const EMPTY_FORM = { title: "", description: "" };
 
 const ProjectPanel = () => {
   // State untuk Teks & Statistik
@@ -14,9 +16,18 @@ const ProjectPanel = () => {
   // State untuk Data Project Gallery
   const [projects, setProjects] = useState([]);
 
-  // State untuk Form Input Project Baru
-  const [newProject, setNewProject] = useState({ title: "", description: "" });
+  // State untuk Form Project (dipakai untuk tambah DAN edit)
+  const [form, setForm] = useState(EMPTY_FORM);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [editingId, setEditingId] = useState(null); // null = mode tambah
+  const [isSaving, setIsSaving] = useState(false);
+
+  const fileInputRef = useRef(null);
+  const formRef = useRef(null);
+
+  const isEditing = editingId !== null;
+  const editingProject = projects.find((p) => p.id === editingId);
 
   // Ambil Data dari API
   const fetchData = async () => {
@@ -47,6 +58,17 @@ const ProjectPanel = () => {
     fetchData();
   }, []);
 
+  // Preview foto yang baru dipilih
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
+
   // Update Teks / Statistik
   const handleUpdateText = async (e, type) => {
     e.preventDefault();
@@ -67,27 +89,71 @@ const ProjectPanel = () => {
     setTexts({ ...texts, [type]: e.target.value });
   };
 
-  // Upload Project Baru
-  const handleAddProject = async (e) => {
+  // Kosongkan form & kembali ke mode tambah
+  const resetForm = () => {
+    setForm(EMPTY_FORM);
+    setSelectedFile(null);
+    setEditingId(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  // Masuk ke mode edit: isi form dengan data project yang dipilih
+  const handleStartEdit = (proj) => {
+    setEditingId(proj.id);
+    setForm({ title: proj.title || "", description: proj.description || "" });
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  // Simpan: tambah baru (POST) atau perbarui (PUT)
+  const handleSubmitProject = async (e) => {
     e.preventDefault();
-    if (!selectedFile) return alert("Pilih gambar terlebih dahulu!");
+
+    if (!isEditing && !selectedFile) {
+      return alert("Pilih gambar terlebih dahulu!");
+    }
 
     const data = new FormData();
-    data.append("image", selectedFile);
-    data.append("title", newProject.title);
-    data.append("description", newProject.description);
+    if (selectedFile) data.append("image", selectedFile); // opsional saat edit
+    data.append("title", form.title);
+    data.append("description", form.description);
 
-    const res = await fetch(`${API_URL}/api/projects`, {
-      method: "POST",
-      body: data,
-    });
-    const result = await res.json();
-    if (result.success) {
-      alert("Project ditambahkan!");
-      setNewProject({ title: "", description: "" });
-      setSelectedFile(null);
-      document.getElementById("project_image").value = "";
-      fetchData();
+    setIsSaving(true);
+    try {
+      const res = await fetch(
+        isEditing
+          ? `${API_URL}/api/projects/${editingId}`
+          : `${API_URL}/api/projects`,
+        { method: isEditing ? "PUT" : "POST", body: data },
+      );
+      // Balasan bisa bukan JSON (misal halaman error HTML), jadi di-parse dengan aman
+      let result = null;
+      try {
+        result = await res.json();
+      } catch {
+        result = null;
+      }
+
+      if (result?.success) {
+        alert(isEditing ? "Project diperbarui!" : "Project ditambahkan!");
+        resetForm();
+        fetchData();
+      } else {
+        const hint =
+          res.status === 404
+            ? " Endpoint PUT /api/projects/:id belum ada di server. Pastikan server.js terbaru sudah di-deploy dan di-restart."
+            : "";
+        alert(
+          result?.message ||
+            `Gagal menyimpan project (status ${res.status}).${hint}`,
+        );
+      }
+    } catch (error) {
+      console.error("Gagal menyimpan project:", error);
+      alert("Gagal menyimpan project. Periksa koneksi ke server.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -98,7 +164,10 @@ const ProjectPanel = () => {
       method: "DELETE",
     });
     const result = await res.json();
-    if (result.success) fetchData();
+    if (result.success) {
+      if (id === editingId) resetForm();
+      fetchData();
+    }
   };
 
   return (
@@ -211,21 +280,42 @@ const ProjectPanel = () => {
           3. Gallery & Informasi Project
         </h2>
 
-        {/* Form Tambah Project */}
+        {/* Form Tambah / Edit Project */}
         <form
-          onSubmit={handleAddProject}
-          className="bg-gray-50 p-4 rounded border mb-8 grid grid-cols-1 md:grid-cols-2 gap-4"
+          ref={formRef}
+          onSubmit={handleSubmitProject}
+          className={`p-4 rounded border mb-8 grid grid-cols-1 md:grid-cols-2 gap-4 scroll-mt-6 ${
+            isEditing
+              ? "bg-amber-50 border-[#7A5C43] ring-1 ring-[#7A5C43]"
+              : "bg-gray-50"
+          }`}
         >
+          {/* Judul form */}
+          <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold text-[#2D1E12]">
+              {isEditing
+                ? `Edit Project: ${editingProject?.title || ""}`
+                : "Tambah Project Baru"}
+            </h3>
+            {isEditing && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="text-sm text-gray-600 underline hover:text-[#2D1E12]"
+              >
+                Batal edit
+              </button>
+            )}
+          </div>
+
           <div className="flex flex-col gap-3">
             <div>
               <label className="text-sm font-medium">Judul Project</label>
               <input
                 type="text"
                 required
-                value={newProject.title}
-                onChange={(e) =>
-                  setNewProject({ ...newProject, title: e.target.value })
-                }
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
                 className="w-full border p-2 rounded mt-1"
                 placeholder="Misal: Villa Bali Interior"
               />
@@ -237,29 +327,62 @@ const ProjectPanel = () => {
               <textarea
                 required
                 rows="3"
-                value={newProject.description}
+                value={form.description}
                 onChange={(e) =>
-                  setNewProject({ ...newProject, description: e.target.value })
+                  setForm({ ...form, description: e.target.value })
                 }
                 className="w-full border p-2 rounded mt-1"
                 placeholder="Informasi yang muncul saat pop-up..."
               />
             </div>
           </div>
+
           <div className="flex flex-col gap-3 justify-center">
-            <label className="text-sm font-medium">Foto Project</label>
+            <label className="text-sm font-medium">
+              Foto Project
+              {isEditing && (
+                <span className="font-normal text-gray-500">
+                  {" "}
+                  (kosongkan jika tidak ingin mengganti foto)
+                </span>
+              )}
+            </label>
+
+            {/* Preview: foto baru jika dipilih, kalau tidak foto saat ini */}
+            {(previewUrl || (isEditing && editingProject)) && (
+              <div className="flex items-center gap-3">
+                <img
+                  src={
+                    previewUrl ||
+                    `${API_URL}/uploads/${editingProject.image_url}`
+                  }
+                  alt="Preview"
+                  className="w-24 h-24 object-cover rounded border"
+                />
+                <span className="text-xs text-gray-500">
+                  {previewUrl ? "Foto baru (belum disimpan)" : "Foto saat ini"}
+                </span>
+              </div>
+            )}
+
             <input
+              ref={fileInputRef}
               id="project_image"
               type="file"
               accept="image/*"
-              onChange={(e) => setSelectedFile(e.target.files[0])}
+              onChange={(e) => setSelectedFile(e.target.files[0] || null)}
               className="border bg-white rounded p-2 text-sm"
             />
             <button
               type="submit"
-              className="bg-[#7A5C43] text-white px-4 py-3 rounded mt-2 hover:bg-[#2D1E12]"
+              disabled={isSaving}
+              className="bg-[#7A5C43] text-white px-4 py-3 rounded mt-2 hover:bg-[#2D1E12] disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              Upload & Simpan Project
+              {isSaving
+                ? "Menyimpan..."
+                : isEditing
+                  ? "Simpan Perubahan"
+                  : "Upload & Simpan Project"}
             </button>
           </div>
         </form>
@@ -269,7 +392,9 @@ const ProjectPanel = () => {
           {projects.map((proj) => (
             <div
               key={proj.id}
-              className="border rounded-lg overflow-hidden relative shadow-sm group"
+              className={`border rounded-lg overflow-hidden relative shadow-sm group ${
+                proj.id === editingId ? "ring-2 ring-[#7A5C43]" : ""
+              }`}
             >
               <img
                 src={`${API_URL}/uploads/${proj.image_url}`}
@@ -282,12 +407,28 @@ const ProjectPanel = () => {
                   {proj.description}
                 </p>
               </div>
-              <button
-                onClick={() => handleDeleteProject(proj.id)}
-                className="absolute top-2 right-2 bg-red-500 text-white w-8 h-8 rounded-full shadow opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                ✕
-              </button>
+
+              {/* Tombol aksi: selalu terlihat di mobile, muncul saat hover di desktop */}
+              <div className="absolute top-2 right-2 flex gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                <button
+                  type="button"
+                  onClick={() => handleStartEdit(proj)}
+                  className="bg-[#7A5C43] text-white w-8 h-8 rounded-full shadow flex items-center justify-center hover:bg-[#2D1E12]"
+                  title="Edit project"
+                  aria-label={`Edit ${proj.title}`}
+                >
+                  ✎
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteProject(proj.id)}
+                  className="bg-red-500 text-white w-8 h-8 rounded-full shadow flex items-center justify-center hover:bg-red-600"
+                  title="Hapus project"
+                  aria-label={`Hapus ${proj.title}`}
+                >
+                  ✕
+                </button>
+              </div>
             </div>
           ))}
         </div>
