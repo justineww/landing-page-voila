@@ -10,13 +10,9 @@ import ContactSection from "../../components/home/ContactSection";
 import { API_URL } from "../../constants/api";
 
 /* ─────────────────────────────────────────────────────────────
-   GLOBAL / SKELETON STYLES
-   - shimmer animation
-   - class layout responsif (menggantikan ukuran fixed)
+   SKELETON STYLES — shimmer animation via injected <style>
 ───────────────────────────────────────────────────────────── */
-const PAGE_STYLE = `
-  *, *::before, *::after { box-sizing: border-box; }
-
+const SKELETON_STYLE = `
   @keyframes shimmer {
     0%   { background-position: -800px 0; }
     100% { background-position:  800px 0; }
@@ -26,39 +22,7 @@ const PAGE_STYLE = `
     background-size: 800px 100%;
     animation: shimmer 1.4s infinite linear;
     border-radius: 6px;
-    max-width: 100%;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .sk { animation: none; }
-  }
-
-  .lp-page {
-    width: 100%;
-    max-width: 100%;
-    min-height: 100vh;
-    background: white;
-    overflow-x: hidden;
-  }
-
-  .lp-pad { padding: clamp(32px, 6vw, 56px) clamp(16px, 5vw, 80px); }
-
-  .lp-row { display: flex; flex-wrap: wrap; gap: clamp(20px, 4vw, 40px); }
-  .lp-col { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
-  .lp-col-wide { flex: 2 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 14px; justify-content: center; }
-
-  .lp-grid-2   { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-  .lp-grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 20px; }
-  .lp-grid-info  { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 20px 40px; }
-
-  .lp-circles { display: flex; flex-wrap: wrap; gap: 12px; }
-
-  .lp-contact-top { display: flex; flex-wrap: wrap; min-height: 280px; }
-  .lp-contact-top > .left  { flex: 1 1 320px; min-width: 0; padding: clamp(24px, 5vw, 48px) clamp(16px, 5vw, 56px); display: flex; flex-direction: column; gap: 28px; }
-  .lp-contact-top > .right { flex: 1 1 320px; min-width: 0; min-height: 220px; }
-
-  .lp-contact-bottom { display: flex; flex-wrap: wrap; border-top: 1px solid #f0ebe3; }
-  .lp-contact-bottom > .map  { flex: 1 1 280px; min-width: 0; min-height: 260px; }
-  .lp-contact-bottom > .info { flex: 2 1 320px; min-width: 0; padding: clamp(24px, 5vw, 40px) clamp(16px, 5vw, 56px); display: flex; flex-direction: column; gap: 20px; }
 `;
 
 /* ─────────────────────────────────────────────────────────────
@@ -71,6 +35,7 @@ const Sk = ({ w = "100%", h = "16px", mb = "0", style = {} }) => (
       width: w,
       height: h,
       marginBottom: mb,
+      borderRadius: "6px",
       ...style,
     }}
   />
@@ -80,74 +45,111 @@ const Sk = ({ w = "100%", h = "16px", mb = "0", style = {} }) => (
    LANDING PAGE SKELETON — meniru struktur setiap section
 ───────────────────────────────────────────────────────────── */
 const LandingPageSkeleton = () => (
-  <div className="lp-page" style={{ fontFamily: FONT }}>
+  <div
+    style={{
+      width: "100%",
+      minHeight: "100vh",
+      background: "white",
+      fontFamily: FONT,
+      overflow: "hidden",
+    }}
+  >
     {/* Hero skeleton — full-width banner */}
-    <div style={{ width: "100%", height: "clamp(240px, 55vw, 620px)" }}>
+    <div style={{ width: "100%", height: "clamp(260px, 55vw, 620px)" }}>
       <Sk w="100%" h="100%" style={{ borderRadius: 0 }} />
     </div>
 
     {/* Welcome / Category section */}
-    <div className="lp-pad">
-      <div className="lp-row">
-        <div className="lp-col">
-          <Sk w="40%" h="14px" />
-          <Sk w="60%" h="36px" />
-          <Sk w="90%" h="14px" />
-          <Sk w="75%" h="14px" />
-          <Sk w="50%" h="14px" />
-          <Sk
-            w="120px"
-            h="44px"
-            style={{ marginTop: "12px", borderRadius: "50px" }}
-          />
-        </div>
-        <div className="lp-col">
-          <div className="lp-grid-2">
-            {[...Array(4)].map((_, i) => (
-              <Sk
-                key={i}
-                h="clamp(110px, 22vw, 160px)"
-                style={{ borderRadius: "8px" }}
-              />
-            ))}
-          </div>
-        </div>
+    <div
+      style={{
+        padding: "56px clamp(20px, 5vw, 80px)",
+        display: "flex",
+        gap: "40px",
+        flexWrap: "wrap",
+      }}
+    >
+      <div
+        style={{
+          flex: "1 1 300px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "14px",
+        }}
+      >
+        <Sk w="40%" h="14px" />
+        <Sk w="60%" h="36px" />
+        <Sk w="90%" h="14px" />
+        <Sk w="75%" h="14px" />
+        <Sk w="50%" h="14px" />
+        <Sk
+          w="120px"
+          h="44px"
+          style={{ marginTop: "12px", borderRadius: "50px" }}
+        />
+      </div>
+      <div
+        style={{
+          flex: "1 1 300px",
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          gap: "12px",
+        }}
+      >
+        {[...Array(4)].map((_, i) => (
+          <Sk key={i} h="160px" style={{ borderRadius: "8px" }} />
+        ))}
       </div>
     </div>
 
     {/* About section */}
-    <div className="lp-pad" style={{ background: "#faf8f5" }}>
-      <div className="lp-row">
-        <div className="lp-col" style={{ flex: "1 1 240px" }}>
-          <Sk
-            w="100%"
-            h="clamp(220px, 45vw, 340px)"
-            style={{ borderRadius: "10px" }}
-          />
-        </div>
-        <div className="lp-col-wide">
-          <Sk w="30%" h="13px" />
-          <Sk w="55%" h="38px" />
-          <Sk w="100%" h="13px" />
-          <Sk w="95%" h="13px" />
-          <Sk w="80%" h="13px" />
-          <Sk w="100%" h="13px" />
-          <Sk w="70%" h="13px" />
-        </div>
+    <div
+      style={{
+        padding: "56px clamp(20px, 5vw, 80px)",
+        display: "flex",
+        gap: "40px",
+        flexWrap: "wrap",
+        background: "#faf8f5",
+      }}
+    >
+      <div style={{ flex: "1 1 240px" }}>
+        <Sk w="100%" h="340px" style={{ borderRadius: "10px" }} />
+      </div>
+      <div
+        style={{
+          flex: "2 1 320px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "14px",
+          justifyContent: "center",
+        }}
+      >
+        <Sk w="30%" h="13px" />
+        <Sk w="55%" h="38px" />
+        <Sk w="100%" h="13px" />
+        <Sk w="95%" h="13px" />
+        <Sk w="80%" h="13px" />
+        <Sk w="100%" h="13px" />
+        <Sk w="70%" h="13px" />
       </div>
     </div>
 
     {/* Project section */}
-    <div className="lp-pad">
+    <div style={{ padding: "56px clamp(20px, 5vw, 80px)" }}>
       <Sk w="35%" h="13px" mb="12px" />
       <Sk w="50%" h="36px" mb="32px" />
-      <div className="lp-grid-cards">
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+          gap: "20px",
+        }}
+      >
         {[...Array(3)].map((_, i) => (
           <div
             key={i}
             style={{ display: "flex", flexDirection: "column", gap: "10px" }}
           >
-            <Sk h="clamp(160px, 40vw, 200px)" style={{ borderRadius: "8px" }} />
+            <Sk h="200px" style={{ borderRadius: "8px" }} />
             <Sk w="70%" h="14px" />
             <Sk w="50%" h="12px" />
           </div>
@@ -158,36 +160,59 @@ const LandingPageSkeleton = () => (
     {/* Contact section */}
     <div style={{ borderTop: "1px solid #f0ebe3" }}>
       {/* Top: logo area | hero image */}
-      <div className="lp-contact-top">
-        <div className="left">
+      <div style={{ display: "flex", flexWrap: "wrap", minHeight: "280px" }}>
+        <div
+          style={{
+            flex: "1 1 50%",
+            padding: "48px clamp(20px,5vw,56px)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "32px",
+          }}
+        >
           <Sk w="220px" h="48px" style={{ borderRadius: "4px" }} />
-          <div className="lp-circles">
+          <div style={{ display: "flex", gap: "16px" }}>
             {[...Array(5)].map((_, i) => (
-              <Sk key={i} w="56px" h="56px" style={{ borderRadius: "50%" }} />
+              <Sk key={i} w="64px" h="64px" style={{ borderRadius: "50%" }} />
             ))}
           </div>
         </div>
-        <div className="right">
+        <div style={{ flex: "1 1 50%" }}>
           <Sk
             w="100%"
             h="100%"
-            style={{ minHeight: "220px", borderRadius: 0 }}
+            style={{ minHeight: "280px", borderRadius: 0 }}
           />
         </div>
       </div>
-
       {/* Bottom: map | contact details */}
-      <div className="lp-contact-bottom">
-        <div className="map">
-          <Sk
-            w="100%"
-            h="100%"
-            style={{ minHeight: "260px", borderRadius: 0 }}
-          />
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          borderTop: "1px solid #f0ebe3",
+        }}
+      >
+        <div style={{ flex: "0 0 360px", minWidth: "280px" }}>
+          <Sk w="100%" h="340px" style={{ borderRadius: 0 }} />
         </div>
-        <div className="info">
+        <div
+          style={{
+            flex: "1 1 0",
+            padding: "40px clamp(20px,5vw,56px)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "20px",
+          }}
+        >
           <Sk w="45%" h="44px" mb="8px" />
-          <div className="lp-grid-info">
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: "20px 48px",
+            }}
+          >
             {[...Array(4)].map((_, i) => (
               <div
                 key={i}
@@ -208,6 +233,14 @@ const LandingPageSkeleton = () => (
 /* ─────────────────────────────────────────────────────────────
    DATA CONSTANTS
 ───────────────────────────────────────────────────────────── */
+const INITIAL_SLIDERS = {
+  hero: [],
+  categoryGallery: [],
+  aboutGallery: [],
+  aboutSideImage: [],
+  contactImage: [],
+};
+
 const SLIDER_TYPE_MAP = {
   hero_banner: "hero",
   side_image: "categoryGallery",
@@ -216,24 +249,14 @@ const SLIDER_TYPE_MAP = {
   contact_image: "contactImage",
 };
 
-// Fungsi (bukan objek konstan) supaya array selalu baru
-// dan data tidak menumpuk/duplikat saat fetch dijalankan ulang.
-const createInitialSliders = () => ({
-  hero: [],
-  categoryGallery: [],
-  aboutGallery: [],
-  aboutSideImage: [],
-  contactImage: [],
-});
-
 /* ─────────────────────────────────────────────────────────────
    LANDING PAGE
 ───────────────────────────────────────────────────────────── */
 const LandingPage = () => {
   const [texts, setTexts] = useState({});
-  const [sliders, setSliders] = useState(createInitialSliders);
+  const [sliders, setSliders] = useState(INITIAL_SLIDERS);
   const [projects, setProjects] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true); // ← state skeleton
 
   useEffect(() => {
     const fetchData = async () => {
@@ -258,7 +281,7 @@ const LandingPage = () => {
         const { success: okSliders, data: sliderData } =
           await resSliders.json();
         if (okSliders) {
-          const sliderObj = createInitialSliders();
+          const sliderObj = { ...INITIAL_SLIDERS };
           sliderData.forEach((item) => {
             const key = SLIDER_TYPE_MAP[item.slider_type];
             if (key) sliderObj[key].push(item);
@@ -276,7 +299,7 @@ const LandingPage = () => {
       } catch (err) {
         console.error("Error fetching data:", err.message);
       } finally {
-        setIsLoading(false);
+        setIsLoading(false); // ← selesai loading, apapun hasilnya
       }
     };
 
@@ -287,7 +310,7 @@ const LandingPage = () => {
   if (isLoading) {
     return (
       <>
-        <style>{PAGE_STYLE}</style>
+        <style>{SKELETON_STYLE}</style>
         <LandingPageSkeleton />
       </>
     );
@@ -295,8 +318,15 @@ const LandingPage = () => {
 
   return (
     <>
-      <style>{PAGE_STYLE}</style>
-      <div className="lp-page" style={{ fontFamily: FONT }}>
+      <style>{SKELETON_STYLE}</style>
+      <div
+        style={{
+          width: "100%",
+          minHeight: "100vh",
+          background: "white",
+          fontFamily: FONT,
+        }}
+      >
         <div style={{ marginBottom: "-32px" }}>
           <HeroSection sliders={sliders} />
         </div>
